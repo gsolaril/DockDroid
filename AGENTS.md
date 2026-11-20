@@ -198,13 +198,13 @@ The tree mirrors the LTX logical layout rather than a flat dump: `src/models/`,
 top-level package under `src/` appears only for a real subsystem, not for one
 module that could live where it belongs.
 
-### Truth about the tree at 0.1
+### Truth about the tree
 
-The existing sources predate this section: spacing is mostly PEP 8, overlines and
-banners are not drawn yet. Do not read that as permission to skip them, and do not
-read this section as permission to reformat the whole tree in one commit. New code
-follows these rules; files get reformatted when they are being changed for a real
-reason. A mass reformat happens only when it is explicitly asked for.
+`src/` and `tests/` follow this section: house spacing, overlines and the
+Inputs / Outputs / Intent docstring shape are in place across every module. The
+96-character banner stays rare on purpose — it marks a real boundary between
+unrelated blocks, not every function. New code follows these rules from its
+first commit rather than waiting for a formatting pass.
 
 ---
 
