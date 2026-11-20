@@ -2,7 +2,7 @@
 
 This file never imports a model SDK. It talks to two narrow interfaces:
 
-    Phone   -> observe() / perform(action)      (fake now, redroid in lesson 1.x)
+    Phone   -> observe() / perform(action)
     Brain   -> decide(goal, observation, history, tools) -> (action, usage)
 
 If swapping either one requires editing this file, the abstraction leaked.
@@ -28,14 +28,25 @@ from .render import approx_tokens, history_text, render
 from .tools import SYSTEM, TOOLS
 
 
+#▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
 def run_episode(phone, task, brain, max_steps: int = 15) -> Episode:
-    """The agent loop, and the whole of it.
-
-    Read it once and "agent" stops being a mystery: a for-loop, a budget, a
-    validator, a recording device, and a stop condition.
     """
+    Run one task to a stop condition and return the record.
+
+    Inputs:
+    - phone: anything satisfying the `Phone` protocol; reset before use.
+    - task: the goal and the step budget.
+    - brain: anything satisfying the `Brain` protocol.
+    - max_steps: the budget override, used when the brain does not stop.
+    Outputs:
+    - the episode, with every step and every token count in it.
+    Intent:
+    - read it once and "agent" stops being a mystery: a for-loop, a budget,
+      a validator, a recording device, and a stop condition.
+    """
+
     phone.reset()
-    ep = Episode(task_id=task.id, goal=task.goal)
+    ep = Episode(task_id = task.id, goal = task.goal)
     obs = phone.observe()
     t0 = time.perf_counter()
     Log.debug(f"episode {task.id} | goal: {task.goal} | budget {max_steps} steps")
@@ -43,37 +54,40 @@ def run_episode(phone, task, brain, max_steps: int = 15) -> Episode:
     for n in range(1, max_steps + 1):
         observation = render(obs)
         action, usage = brain.decide(
-            goal=task.goal, observation=observation, history=ep.steps, tools=TOOLS
+            goal = task.goal,
+            observation = observation,
+            history = ep.steps,
+            tools = TOOLS,
         )
-        if not isinstance(action, dict) or "tool" not in action:
+
+        if (not isinstance(action, dict)) or ("tool" not in action):
             action = {"tool": "__invalid__"}
 
-        prompt_estimate = approx_tokens(
-            SYSTEM + task.goal + observation + history_text(ep.steps)
-        )
+        context = SYSTEM + task.goal + observation + history_text(ep.steps)
+        prompt_estimate = approx_tokens(context)
         completion_estimate = approx_tokens(json.dumps(action))
         prompt_tokens = usage.get("prompt_tokens") or prompt_estimate
         completion_tokens = usage.get("completion_tokens") or completion_estimate
 
-        # ---- stop condition: the model says it is finished ----------------
+        # Stop condition: the model says it is finished.
         if action["tool"] == "done":
             ep.claimed_done = True
             ep.summary = str(action.get("summary", ""))
             ep.stop_reason = "done"
             ep.steps.append(
                 Step(
-                    n=n,
-                    screen=obs["screen"],
-                    action=action,
-                    result="episode ended",
-                    prompt_tokens=prompt_tokens,
-                    completion_tokens=completion_tokens,
+                    n = n,
+                    screen = obs["screen"],
+                    action = action,
+                    result = "episode ended",
+                    prompt_tokens = prompt_tokens,
+                    completion_tokens = completion_tokens,
                 )
             )
-            Log.debug(f"step {n} | {obs['screen']} | done -> claimed: {ep.summary!r}")
+            Log.debug(f"step {n} | {obs['screen']} | done -> {ep.summary!r}")
             break
 
-        # ---- execute, but never believe the outcome without looking -------
+        # Execute, but never believe the outcome without looking.
         error = None
         try:
             result = phone.perform(action)
@@ -82,21 +96,25 @@ def run_episode(phone, task, brain, max_steps: int = 15) -> Episode:
             if action["tool"] == "__invalid__":
                 error = "the request was not a valid tool call"
 
-        obs = phone.observe()  # the screen is the truth, not the model's report
+        # The screen is the truth, not the model's report.
+        obs = phone.observe()
         ep.steps.append(
             Step(
-                n=n,
-                screen=obs["screen"],
-                action=action,
-                result=result,
-                error=error,
-                prompt_tokens=prompt_tokens,
-                completion_tokens=completion_tokens,
+                n = n,
+                screen = obs["screen"],
+                action = action,
+                result = result,
+                error = error,
+                prompt_tokens = prompt_tokens,
+                completion_tokens = completion_tokens,
             )
         )
         outcome = f"ERROR: {error}" if error else result
         Log.debug(f"step {n} | {obs['screen']} | {action} -> {outcome}")
 
     ep.duration_s = time.perf_counter() - t0
-    Log.debug(f"episode {task.id} finished: {len(ep.steps)} steps, {ep.duration_s:.3f}s")
+    Log.debug(
+        f"episode {task.id} finished: {len(ep.steps)} steps, {ep.duration_s:.3f}s"
+    )
+
     return ep
