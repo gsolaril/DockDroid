@@ -146,7 +146,9 @@ def report(results: list[Result]) -> None:
     passed = sum(r.passed for r in results)
     false_done = sum(r.false_done for r in results)
     steps = sum(len(r.episode.steps) for r in results) / n
-    totals = [r.episode.prompt_tokens + r.episode.completion_tokens for r in results]
+    totals = [
+        r.episode.prompt_tokens + r.episode.completion_tokens for r in results
+    ]
     tokens = sum(totals) / n
     claimed = sum(r.episode.claimed_done for r in results)
 
