@@ -1,12 +1,13 @@
 """A real model, with tool calling. Same interface as the other two brains.
 
-Status: NOT yet exercised on this machine (no API key was configured). Treat the
-first run as a debugging session, not as a result.
+Status: NOT yet exercised on a machine without an API key. Treat the first live
+run as a debugging session, not as a result.
 
 Design note: this sends a fresh, self-contained message each step instead of
 replaying the provider's native tool-call transcript. That is a deliberate
-simplification for lesson 0.1 -- proper conversation state and memory are module
-5. It costs more tokens; we will measure exactly how much.
+simplification: proper conversation state and memory are a later module, and
+the cost is visible, because every reply reports its own token usage. We will
+measure exactly how much.
 """
 
 from __future__ import annotations
@@ -16,19 +17,59 @@ from ..harness.tools import SYSTEM
 from ..utils import Log
 
 
+#▄▄▄▄▄▄▄▄▄▄▄▄▄▄
 class LLMBrain:
-    def __init__(self, model: str = "claude-sonnet-4-5", api_key: str | None = None) -> None:
+    """
+    The same one-decision interface, answered by a hosted model.
+
+    Inputs:
+    - model: the provider's model name.
+    - api_key: an explicit key, or None to use the provider's environment.
+    Outputs:
+    - `decide()`: one tool call, plus the usage the provider reported.
+    Intent:
+    - the only brain that costs money, so it sits behind the same protocol
+      as the free ones and can be swapped without touching the loop.
+    """
+
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄
+    def __init__(
+        self, model: str = "claude-sonnet-4-5", api_key: str | None = None
+    ) -> None:
+        """
+        Remember which model to call and with which key.
+
+        Inputs:
+        - model: the provider's model name.
+        - api_key: an explicit key, or None to read the environment.
+        """
+
         self.model = model
         self.api_key = api_key
 
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     def decide(self, goal: str, observation: str, history: list, tools: list):
-        import anthropic  # imported here so the scripted brain needs no dependency
+        """
+        Ask the model for one tool call.
 
-        client = (
-            anthropic.Anthropic(api_key=self.api_key)
-            if self.api_key
-            else anthropic.Anthropic()
-        )
+        Inputs:
+        - goal: the task text, sent unchanged.
+        - observation: the rendered current screen.
+        - history: the steps already taken, rendered as text.
+        - tools: the tool schema, forwarded as the provider's tool list.
+        Outputs:
+        - the chosen action, and the provider's token usage.
+        - `{"tool": "__invalid__"}` when the reply carried no tool call, which
+          the loop records as a refusal rather than a success.
+        """
+
+        # Imported here so the oracle brain needs no provider dependency.
+        import anthropic
+
+        if self.api_key:
+            client = anthropic.Anthropic(api_key = self.api_key)
+        else:
+            client = anthropic.Anthropic()
 
         user = (
             f"GOAL: {goal}\n\n"
@@ -36,16 +77,21 @@ class LLMBrain:
             f"CURRENT SCREEN:\n{observation}\n\n"
             "Choose the single next action."
         )
+        schema = [
+            {
+                "name": t["name"],
+                "description": t["description"],
+                "input_schema": t["input_schema"],
+            }
+            for t in tools
+        ]
         resp = client.messages.create(
-            model=self.model,
-            max_tokens=512,
-            system=SYSTEM,
-            tools=[
-                {"name": t["name"], "description": t["description"], "input_schema": t["input_schema"]}
-                for t in tools
-            ],
-            tool_choice={"type": "any"},
-            messages=[{"role": "user", "content": user}],
+            model = self.model,
+            max_tokens = 512,
+            system = SYSTEM,
+            tools = schema,
+            tool_choice = {"type": "any"},
+            messages = [{"role": "user", "content": user}],
         )
 
         action: dict = {"tool": "__invalid__"}
@@ -58,5 +104,9 @@ class LLMBrain:
             "prompt_tokens": resp.usage.input_tokens,
             "completion_tokens": resp.usage.output_tokens,
         }
-        Log.debug(f"[llm] {action} ({usage['prompt_tokens']}+{usage['completion_tokens']} tokens)")
+        Log.debug(
+            f"[llm] {action} "
+            f"({usage['prompt_tokens']} + {usage['completion_tokens']} tokens)"
+        )
+
         return action, usage

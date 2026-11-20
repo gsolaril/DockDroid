@@ -14,13 +14,54 @@ from __future__ import annotations
 from ..utils import Log
 
 
+#▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
 class ScriptedBrain:
+    """
+    A brain that reads its answer out of a table.
+
+    Inputs:
+    - plans: one action list per goal string, keyed exactly as the task
+      wrote it.
+    Outputs:
+    - `decide()`: the next action of the plan, then `done` once it runs out.
+    Intent:
+    - the reference line every other brain is measured against, at zero cost.
+    """
+
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     def __init__(self, plans: dict[str, list[dict]]) -> None:
+        """
+        Hold the plans, without copying or validating them.
+
+        Inputs:
+        - plans: goal text mapped to the action list for that goal.
+        """
+
         self.plans = plans
 
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     def decide(self, goal: str, observation: str, history: list, tools: list):
+        """
+        Return the next planned action.
+
+        Inputs:
+        - goal: the key to look up, verbatim from the task.
+        - observation: ignored; the plan does not react to the screen.
+        - history: its length is the plan index, so replay stays stateless.
+        - tools: ignored; the plan is trusted to be well formed.
+        Outputs:
+        - the action, and an empty usage dict because no tokens were spent.
+        Intent:
+        - the index comes from history, so the brain keeps no cursor of its
+          own and two runs cannot interfere.
+        """
+
         plan = self.plans.get(goal, [])
         i = len(history)
-        action = plan[i] if i < len(plan) else {"tool": "done", "summary": "plan exhausted"}
+        if i < len(plan):
+            action = plan[i]
+        else:
+            action = {"tool": "done", "summary": "plan exhausted"}
+
         Log.debug(f"[scripted] step {i + 1}/{len(plan)}: {action}")
         return action, {}
