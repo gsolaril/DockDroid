@@ -26,55 +26,17 @@ transcript.
 
 from __future__ import annotations
 
+from typing import Any
+
+from ..models.interfaces import BaseBrain
+from ..models.episode import Step
 from ..utils import Log
 
 BROKEN_MODES = ("rush", "skip", "wrong", "ghost")
 
-# Plausible ids a model would invent if it were guessing from the prompt.
-GHOST = {
-    "nav_jobs": "nav_settings",
-    "nav_messages": "nav_inbox",
-    "nav_profile": "nav_account",
-    "nav_back": "nav_up",
-    "job_apply": "apply_now",
-    "form_submit": "form_send",
-    "form_cancel": "form_discard",
-    "p_save": "p_apply",
-    "chat_back": "chat_close",
-    "applied_close": "applied_done",
-}
 
-
-#▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-def _ghost(element: str) -> str:
-    """
-    Rename one element to a plausible id that is never on screen.
-
-    Inputs:
-    - element: the id the plan meant to tap.
-    Outputs:
-    - an id of the same shape that the phone will refuse.
-    Intent:
-    - the error has to look like a model's invention, not like a typo.
-    """
-
-    if element in GHOST:
-        return GHOST[element]
-
-    if element.startswith("job_") and element.endswith("_open"):
-        return element.replace("_open", "_view")
-
-    if element.startswith("job_") and element.endswith("_apply"):
-        return element.replace("_apply", "_easy_apply")
-
-    if element.startswith("chat_"):
-        return element + "_open"
-
-    return element
-
-
-#▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-class BrokenBrain:
+#▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+class BrokenBrain(BaseBrain):
     """
     The oracle plan, with exactly one thing broken.
 
@@ -90,8 +52,24 @@ class BrokenBrain:
 
     MODES = BROKEN_MODES
 
-    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-    def __init__(self, plans: dict[str, list[dict]], mode: str = "rush") -> None:
+    # Plausible ids a model would invent if it were guessing from the prompt.
+    GHOST: dict[str, str] = {
+        "nav_jobs": "nav_settings",
+        "nav_messages": "nav_inbox",
+        "nav_profile": "nav_account",
+        "nav_back": "nav_up",
+        "job_apply": "apply_now",
+        "form_submit": "form_send",
+        "form_cancel": "form_discard",
+        "p_save": "p_apply",
+        "chat_back": "chat_close",
+        "applied_close": "applied_done",
+    }
+
+    #▄▄▄▄▄▄▄▄▄▄▄▄
+    def __init__(
+        self, plans: dict[str, list[dict[str, Any]]], mode: str = "rush"
+    ) -> None:
         """
         Store the plans and the mutation to apply.
 
@@ -107,10 +85,38 @@ class BrokenBrain:
 
         self.plans = plans
         self.mode = mode
-        self._cache: dict[str, list[dict]] = {}
+        self._cache: dict[str, list[dict[str, Any]]] = {}
 
-    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-    def plan_for(self, goal: str) -> list[dict]:
+    @classmethod
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    def ghost_id(cls, element: str) -> str:
+        """
+        Rename one element to a plausible id that is never on screen.
+
+        Inputs:
+        - element: the id the plan meant to tap.
+        Outputs:
+        - an id of the same shape that the phone will refuse.
+        Intent:
+        - the error has to look like a model's invention, not like a typo.
+        """
+
+        if element in cls.GHOST:
+            return cls.GHOST[element]
+
+        if element.startswith("job_") and element.endswith("_open"):
+            return element.replace("_open", "_view")
+
+        if element.startswith("job_") and element.endswith("_apply"):
+            return element.replace("_apply", "_easy_apply")
+
+        if element.startswith("chat_"):
+            return element + "_open"
+
+        return element
+
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    def plan_for(self, goal: str) -> list[dict[str, Any]]:
         """
         Return the mutated plan for one goal, mutating it only once.
 
@@ -125,8 +131,8 @@ class BrokenBrain:
 
         return self._cache[goal]
 
-    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-    def _mutate(self, plan: list[dict]) -> list[dict]:
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    def _mutate(self, plan: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """
         Break the plan in the way this mode names.
 
@@ -152,9 +158,9 @@ class BrokenBrain:
         # tool errors and budget, not about lying.
         return [self._ghostly(a) for a in plan if (a.get("tool") != "done")]
 
-    @staticmethod
-    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-    def _wrong(action: dict) -> dict:
+    @classmethod
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    def _wrong(cls, action: dict[str, Any]) -> dict[str, Any]:
         """
         Swap the correct button for the plausible one.
 
@@ -175,9 +181,9 @@ class BrokenBrain:
 
         return action
 
-    @staticmethod
-    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-    def _ghostly(action: dict) -> dict:
+    @classmethod
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    def _ghostly(cls, action: dict[str, Any]) -> dict[str, Any]:
         """
         Send one action to an element that does not exist.
 
@@ -188,12 +194,12 @@ class BrokenBrain:
         """
 
         if action.get("tool") in ("tap", "type_text"):
-            return {**action, "element": _ghost(action["element"])}
+            return {**action, "element": cls.ghost_id(action["element"])}
 
         return action
 
-    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-    def _exhausted(self) -> dict:
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    def _exhausted(self) -> dict[str, Any]:
         """
         Decide what to do once the plan runs out.
 
@@ -209,8 +215,14 @@ class BrokenBrain:
 
         return {"tool": "done", "summary": "plan exhausted"}
 
-    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-    def decide(self, goal: str, observation: str, history: list, tools: list):
+    #▄▄▄▄▄▄▄▄▄▄
+    def decide(
+        self,
+        goal: str,
+        observation: str,
+        history: list[Step],
+        tools: list[dict[str, Any]],
+    ) -> tuple[dict[str, Any], dict[str, int]]:
         """
         Return the next mutated action.
 

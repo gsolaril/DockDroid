@@ -1,4 +1,4 @@
-"""The phone layer's contract: one error type and the two-method interface.
+"""The phone layer's contract: one error type and the base every phone fills.
 
 `ToolError` is not an exception in the "something went wrong" sense. It is the
 phone saying *no*: a button that is not there, a form that cannot be submitted
@@ -8,10 +8,10 @@ so a bad action costs one step instead of the run.
 
 from __future__ import annotations
 
-from ..models.interfaces import Phone
+from ..models.interfaces import BasePhone
 
 
-#▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+#▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
 class ToolError(Exception):
     """
     An action the phone refused. A normal event, not a crash.
@@ -26,4 +26,4 @@ class ToolError(Exception):
     """
 
 
-__all__ = ["Phone", "ToolError"]
+__all__ = ["BasePhone", "ToolError"]

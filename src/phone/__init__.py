@@ -2,14 +2,15 @@
 The phone layer: the contract, and the fake that stands in for a device.
 
 Outputs:
-- `Phone` and `ToolError`, what the loop is allowed to expect.
+- `BasePhone` and `ToolError`, what the loop is allowed to expect.
 - `FakePhone`, the offline state machine every test runs against.
+- `FakeGUI`, the element builders that class renders its screens with.
 Intent:
 - the loop imports this package and never a device SDK, so the fake and the
   real phone stay interchangeable.
 """
 
-from .base import Phone, ToolError
-from .fake import CHATS, JOBS, FakePhone
+from .base import BasePhone, ToolError
+from .fake import CHATS, JOBS, FakeGUI, FakePhone
 
-__all__ = ["Phone", "ToolError", "FakePhone", "JOBS", "CHATS"]
+__all__ = ["BasePhone", "ToolError", "FakePhone", "FakeGUI", "JOBS", "CHATS"]

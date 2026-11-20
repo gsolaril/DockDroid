@@ -53,7 +53,7 @@ package, a `tests/` folder beside it, and `log/` for the file sink.
 ```
 src/
   main.py                 the CLI (`python -m src`)
-  models/                 Task, Step, Episode, Result, Phone/Brain protocols
+  models/                 Task, Step, Episode, Result, BasePhone/BaseBrain
   phone/                  base.py (contract + ToolError), fake.py (state machine)
   harness/                tools.py (schema), render.py (observation), loop.py,
                           scorer.py
@@ -164,8 +164,8 @@ machine. That is the next measurement.
 | 0.1 harness | loop, tool schema, fake phone, eval set, fault injection | done |
 | 0.2 model baseline | first real-model run, provider token accounting | next |
 | 0.3 native transcripts | provider tool-call history instead of re-sent text | planned |
-| 1.0 container phone | redroid in Docker behind the `Phone` protocol | planned |
-| 1.1 device bridge | uiautomator2 / adb implementation of the same protocol | planned |
+| 1.0 container phone | redroid in Docker behind the `BasePhone` base | planned |
+| 1.1 device bridge | uiautomator2 / adb implementation of the same base | planned |
 | 1.2 observation v2 | screen compression and element ranking | planned |
 | 1.3 memory | conversation state and cross-step carry-over | planned |
 | 1.4 verification | claim-vs-state checks beyond the task list | planned |

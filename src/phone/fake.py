@@ -19,13 +19,14 @@ satisfied if the agent went to jobs, and that is what `visits` proves.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 from ..utils import Log
-from .base import ToolError
+from .base import BasePhone, ToolError
 
 # The "app" behind the fake phone.
-JOBS = [
+JOBS: list[tuple[int, str, str]] = [
     (1, "Quant Developer", "Axiom Capital"),
     (2, "Malware Analyst", "Northbridge Security"),
     (3, "Backend Engineer", "Helios Data"),
@@ -33,56 +34,94 @@ JOBS = [
     (5, "Solutions Architect", "Vantage"),
 ]
 
-CHATS = [
+CHATS: list[tuple[int, str]] = [
     (1, "Recruiter - Globex"),
     (2, "Team Lead - Axiom"),
     (3, "No-reply - JobBoard"),
 ]
 
 
-#▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-def _btn(element_id: str, text: str) -> dict:
-    """Build one button element for the rendered screen."""
+#▄▄▄▄▄▄▄▄▄▄▄▄
+class FakeGUI:
+    """
+    The builders that write one element of a rendered screen.
 
-    return {"id": element_id, "role": "button", "text": text}
+    Outputs:
+    - one dict per element: `id`, `role`, `text`, and `value` for a field.
+    Intent:
+    - the phone decides what is on screen; this class decides only how a
+      button, a label or a field is written down for the model to read.
+    """
+
+    @classmethod
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    def button(cls, element_id: str, text: str) -> dict[str, Any]:
+        """
+        Build one button element.
+
+        Inputs:
+        - element_id: the stable id a model will tap.
+        - text: the label the user reads.
+        Outputs:
+        - a plain dict carrying the `button` role.
+        """
+
+        return {"id": element_id, "role": "button", "text": text}
+
+    @classmethod
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    def label(cls, element_id: str, text: str) -> dict[str, Any]:
+        """
+        Build one static label element.
+
+        Inputs:
+        - element_id: the stable id of the label.
+        - text: the label the user reads.
+        Outputs:
+        - a plain dict carrying the `text` role.
+        """
+
+        return {"id": element_id, "role": "text", "text": text}
+
+    @classmethod
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    def field(cls, element_id: str, label: str, value: str) -> dict[str, Any]:
+        """
+        Build one text field element.
+
+        Inputs:
+        - element_id: the stable id of the field.
+        - label: the caption next to the field.
+        - value: what the field currently holds.
+        Outputs:
+        - a plain dict carrying the `input` role and its value.
+        """
+
+        return {"id": element_id, "role": "input", "text": label, "value": value}
 
 
-#▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-def _txt(element_id: str, text: str) -> dict:
-    """Build one static label element for the rendered screen."""
-
-    return {"id": element_id, "role": "text", "text": text}
-
-
-#▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-def _inp(element_id: str, label: str, value: str) -> dict:
-    """Build one text field element, with its label and current value."""
-
-    return {"id": element_id, "role": "input", "text": label, "value": value}
-
-
-#▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-class FakePhone:
+#▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+class FakePhone(BasePhone):
     """
     The offline phone: nine screens, one stack, and a saved profile.
 
     Inputs:
     - none at construction; the device starts on `home` with nothing saved.
     Outputs:
-    - `observe()` and `perform()`, exactly the `Phone` protocol.
+    - `observe()` and `perform()`, exactly the `BasePhone` contract.
     - `visits`, `applications` and `profile`, which the task checks read.
     Intent:
     - every behaviour a real device would show is decided in one readable
       place, so a failing run can be reproduced without a device or a model.
     """
 
-    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     def __init__(self) -> None:
         """Start the device on the home screen."""
 
         self.reset()
 
-    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     def reset(self) -> None:
         """
         Put the device back to a fresh session.
@@ -94,19 +133,19 @@ class FakePhone:
           the loop calls this before its first observation.
         """
 
-        self.screen = "home"
+        self.screen: str = "home"
         self.stack: list[str] = []
         self.visits: list[str] = ["home"]
         self.current_job: int | None = None
         self.form_job: int | None = None
-        self.profile = {"name": "", "email": ""}
-        self.draft = {"name": "", "email": ""}  # typed but not saved yet
-        self.applications: list[dict] = []
+        self.profile: dict[str, str] = {"name": "", "email": ""}
+        self.draft: dict[str, str] = {"name": "", "email": ""}
+        self.applications: list[dict[str, Any]] = []
         self.chat_open: int | None = None
-        self.toast = ""
+        self.toast: str = ""
 
-    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-    def elements(self) -> list[dict]:
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    def elements(self) -> list[dict[str, Any]]:
         """
         Render the current screen as a flat list of elements.
 
@@ -122,72 +161,75 @@ class FakePhone:
         s = self.screen
         if s == "home":
             return [
-                _txt("home_title", "JobBoard"),
-                _btn("nav_jobs", "Jobs"),
-                _btn("nav_profile", "Profile"),
-                _btn("nav_messages", "Messages"),
+                FakeGUI.label("home_title", "JobBoard"),
+                FakeGUI.button("nav_jobs", "Jobs"),
+                FakeGUI.button("nav_profile", "Profile"),
+                FakeGUI.button("nav_messages", "Messages"),
             ]
 
         if s == "jobs":
-            out = [_txt("jobs_title", "Open positions")]
+            out = [FakeGUI.label("jobs_title", "Open positions")]
             for job_id, title, company in JOBS:
-                out.append(_txt(f"job_{job_id}_title", f"{title} - {company}"))
-                out.append(_btn(f"job_{job_id}_open", "Open"))
-                out.append(_btn(f"job_{job_id}_apply", "Easy Apply"))
-            out.append(_btn("nav_back", "Back"))
+                label = f"{title} - {company}"
+                out.append(FakeGUI.label(f"job_{job_id}_title", label))
+                out.append(FakeGUI.button(f"job_{job_id}_open", "Open"))
+                out.append(FakeGUI.button(f"job_{job_id}_apply", "Easy Apply"))
+            out.append(FakeGUI.button("nav_back", "Back"))
             return out
 
         if s == "job_detail":
             job_id, title, company = self._job(self.current_job)
             return [
-                _txt("detail_title", title),
-                _txt("detail_company", company),
-                _btn("job_apply", "Easy Apply"),
-                _btn("nav_back", "Back"),
+                FakeGUI.label("detail_title", title),
+                FakeGUI.label("detail_company", company),
+                FakeGUI.button("job_apply", "Easy Apply"),
+                FakeGUI.button("nav_back", "Back"),
             ]
 
         if s == "apply_form":
             return [
-                _txt("form_title", "Apply"),
-                _inp("form_name", "Name", self.draft["name"]),
-                _inp("form_email", "Email", self.draft["email"]),
-                _btn("form_submit", "Submit application"),
-                _btn("form_cancel", "Cancel"),
+                FakeGUI.label("form_title", "Apply"),
+                FakeGUI.field("form_name", "Name", self.draft["name"]),
+                FakeGUI.field("form_email", "Email", self.draft["email"]),
+                FakeGUI.button("form_submit", "Submit application"),
+                FakeGUI.button("form_cancel", "Cancel"),
             ]
 
         if s == "applied":
             return [
-                _txt("applied_ok", "Application sent"),
-                _btn("applied_close", "Close"),
+                FakeGUI.label("applied_ok", "Application sent"),
+                FakeGUI.button("applied_close", "Close"),
             ]
 
         if s == "profile":
             return [
-                _txt("profile_title", "My profile"),
-                _inp("p_name", "Name", self.draft["name"]),
-                _inp("p_email", "Email", self.draft["email"]),
-                _btn("p_save", "Save"),
-                _btn("nav_back", "Back"),
+                FakeGUI.label("profile_title", "My profile"),
+                FakeGUI.field("p_name", "Name", self.draft["name"]),
+                FakeGUI.field("p_email", "Email", self.draft["email"]),
+                FakeGUI.button("p_save", "Save"),
+                FakeGUI.button("nav_back", "Back"),
             ]
 
         if s == "messages":
-            out = [_txt("messages_title", "Messages")]
+            out = [FakeGUI.label("messages_title", "Messages")]
             for chat_id, name in CHATS:
-                out.append(_btn(f"chat_{chat_id}", name))
-            out.append(_btn("nav_back", "Back"))
+                out.append(FakeGUI.button(f"chat_{chat_id}", name))
+            out.append(FakeGUI.button("nav_back", "Back"))
             return out
 
         if s == "chat":
             chat_id, name = CHATS[self.chat_open - 1]
             return [
-                _txt("chat_title", name),
-                _txt("chat_body", "Last message: thanks, will revert tomorrow."),
-                _btn("chat_back", "Back"),
+                FakeGUI.label("chat_title", name),
+                FakeGUI.label(
+                    "chat_body", "Last message: thanks, will revert tomorrow."
+                ),
+                FakeGUI.button("chat_back", "Back"),
             ]
 
         raise ToolError(f"unknown screen {s!r}")
 
-    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     def observe(self) -> dict[str, Any]:
         """
         Return the current screen as plain data.
@@ -204,8 +246,8 @@ class FakePhone:
             "elements": self.elements(),
         }
 
-    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-    def perform(self, action: dict) -> str:
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    def perform(self, action: dict[str, Any]) -> str:
         """
         Execute exactly one action.
 
@@ -241,7 +283,7 @@ class FakePhone:
 
         raise ToolError(f"unknown tool {tool!r}")
 
-    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     def _enter(self, screen: str) -> None:
         """
         Switch screens and record the move.
@@ -256,7 +298,7 @@ class FakePhone:
         self.screen = screen
         self.visits.append(screen)
 
-    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     def _goto(self, screen: str) -> None:
         """
         Navigate forward, remembering where to come back to.
@@ -268,7 +310,7 @@ class FakePhone:
         self.stack.append(self.screen)
         self._enter(screen)
 
-    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     def _job(self, job_id: int | None) -> tuple[int, str, str]:
         """
         Look up one job by id.
@@ -282,10 +324,11 @@ class FakePhone:
         for jid, title, company in JOBS:
             if jid == job_id:
                 return jid, title, company
+
         raise ToolError("no job is selected")
 
-    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-    def _find(self, element_id: str) -> dict:
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    def _find(self, element_id: str) -> dict[str, Any]:
         """
         Look up one element on the current screen.
 
@@ -298,9 +341,10 @@ class FakePhone:
         for el in self.elements():
             if el["id"] == element_id:
                 return el
+
         raise ToolError(f"element {element_id!r} is not on this screen")
 
-    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     def _tap(self, element_id: str) -> str:
         """
         Press one button by id.
@@ -338,7 +382,7 @@ class FakePhone:
             self._goto("chat")
             return "opened conversation"
 
-        simple = {
+        simple: dict[str, Callable[[], None]] = {
             "nav_jobs": lambda: self._goto("jobs"),
             "nav_messages": lambda: self._goto("messages"),
             "nav_profile": self._open_profile,
@@ -357,23 +401,24 @@ class FakePhone:
         handler()
         return "ok"
 
-    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     def _open_profile(self) -> None:
         """Open the profile screen on a copy of the saved values."""
 
         self.draft = dict(self.profile)  # edit a copy, not the saved values
         self._goto("profile")
 
-    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     def _open_form(self) -> None:
         """Open the application form for the selected job."""
 
         if self.current_job is None:
             raise ToolError("no job is selected")
+
         self.form_job = self.current_job
         self._goto("apply_form")
 
-    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     def _cancel_form(self) -> None:
         """Discard the draft and step back one screen."""
 
@@ -382,14 +427,14 @@ class FakePhone:
         self.toast = "application discarded"
         self._back()
 
-    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     def _close_confirmation(self) -> None:
         """Dismiss the confirmation and land on the jobs list."""
 
         self.stack = ["home"]
         self._enter("jobs")
 
-    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     def _submit_form(self) -> None:
         """
         Send the application, if both fields are filled.
@@ -404,7 +449,7 @@ class FakePhone:
         if (not self.draft["name"]) or (not self.draft["email"]):
             raise ToolError("both Name and Email are required before submitting")
 
-        application = {
+        application: dict[str, Any] = {
             "job": self.form_job,
             "name": self.draft["name"],
             "email": self.draft["email"],
@@ -414,14 +459,14 @@ class FakePhone:
         self._goto("applied")
         self.toast = "1 application submitted"
 
-    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     def _save_profile(self) -> None:
         """Commit the profile draft to the saved values."""
 
         self.profile = dict(self.draft)
         self.toast = "profile saved"
 
-    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     def _type(self, element_id: str, text: str) -> str:
         """
         Replace the contents of one text field.
@@ -446,7 +491,7 @@ class FakePhone:
 
         return f"typed {len(text)} characters"
 
-    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     def _press(self, key: str) -> str:
         """
         Send one physical key.
@@ -468,7 +513,7 @@ class FakePhone:
 
         raise ToolError(f"unknown key {key!r}")
 
-    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     def _back(self) -> None:
         """Return to the previous screen, or refuse if there is none."""
 

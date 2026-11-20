@@ -9,7 +9,7 @@ from .task import Task
 
 
 @dataclass
-#▄▄▄▄▄▄▄▄▄▄▄▄
+#▄▄▄▄▄▄▄▄▄▄▄
 class Result:
     """
     A task, the run that attempted it, and the check's verdict.
@@ -31,7 +31,7 @@ class Result:
     final_screen: str
 
     @property
-    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     def false_done(self) -> bool:
         """
         Report whether the brain claimed a finish the check disagreed with.

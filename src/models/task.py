@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Callable
+from typing import TYPE_CHECKING, Callable
+
+if TYPE_CHECKING:
+    from ..phone.fake import FakePhone
 
 
 @dataclass(frozen = True)
-#▄▄▄▄▄▄▄▄▄▄
+#▄▄▄▄▄▄▄▄▄
 class Task:
     """
     One goal, one check, one step budget.
@@ -15,7 +18,8 @@ class Task:
     Inputs:
     - id: the short name the CLI and the report use.
     - goal: the sentence a user would say, handed to the brain verbatim.
-    - check: a predicate over the phone, written without the plan.
+    - check: a predicate over the fake phone's own state, written without the
+      plan.
     - max_steps: the budget the loop stops at, when the brain does not.
     Outputs:
     - a frozen definition, so no run can widen its own budget.
@@ -26,5 +30,5 @@ class Task:
 
     id: str
     goal: str
-    check: Callable[[object], bool]
+    check: Callable[[FakePhone], bool]
     max_steps: int = 15

@@ -84,6 +84,45 @@ mydict = {"A": 1, "B": 2}
 Always one space **after** a comma or a colon: between arguments, between
 container elements, between a key and its value, after an annotation's colon.
 
+### Type hints — every argument, always
+
+Every parameter and every return value carries a type, in `src/` and in
+`tests/`. `self` and `cls` are the class itself and carry nothing else. Import
+the name you need; an untyped argument is unfinished code, and `dict` alone is
+half a type — write `dict[str, Any]` when the keys are strings.
+
+```python
+# WRONG
+def run_episode(phone, task, brain, max_steps = 15) -> Episode: ...
+
+# RIGHT
+def run_episode(
+    phone: BasePhone, task: Task, brain: BaseBrain, max_steps: int = 15
+) -> Episode: ...
+```
+
+When a parameter is a capability, do not duck-type it at the call site and do
+not hint the concrete implementation: define the abstract base first and hint
+the base everywhere above it. `BasePhone` and `BaseBrain` in
+`src/models/interfaces.py` are those seams; `FakePhone` and the three brains
+subclass them, and a real device or model will do the same. Subclassing is not
+ceremony here — it is what makes a missing method fail at construction instead
+of three steps into a run.
+
+A lambda is the one function that cannot carry annotations. Keep one short and
+inline, as a table entry that reads like data (`Task.check`); anything with a
+body becomes a method with a signature.
+
+### Functions belong to classes
+
+A module-level `def` is a last resort. Group helpers as methods on the class
+they serve: `FakeGUI.button` builds a phone element, `BrokenBrain.ghost_id`
+invents one, `Tasks.by_id` resolves a task, `Scorer.run_suite` scores one. Use
+a class method when the class is the subject, and a static method only when
+there is no `cls` worth naming. Data tables (`Tasks.ALL`, `PLANS`, `TOOLS`,
+`BROKEN_MODES`) and module constants stay at module level: a constant is not a
+loose function.
+
 ### Conditions in parentheses
 
 Every `if`, `elif` and `while` condition gets its operands bracketed, and each

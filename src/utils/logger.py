@@ -32,42 +32,54 @@ LOG_FORMAT = {
 LOGFILE_FORMAT = "{time:YYYYMMDD}.log"
 
 
-#▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-def configure(level: str | None = None) -> None:
+#▄▄▄▄▄▄▄▄▄▄▄▄
+class Logging:
     """
-    Rebuild the sinks, at import and again when -v asks for DEBUG.
+    The one place the log sinks are built and rebuilt.
 
     Inputs:
-    - level: the console level to use instead of the configured one.
+    - level: the console level, or None for the configured one.
     Outputs:
-    - nothing; the module-level `Log` is reconfigured in place.
+    - the module-level `Log`, configured in place.
     Intent:
     - one call site decides where log lines go, so no module adds a sink.
     """
 
-    # `Config` is a NamedTuple *type*; its fields are only readable on an
-    # instance. `Config.LOG_LEVEL` is a descriptor, not a string.
-    config = Config()
-    Log.remove()
-    Log.add(
-        sink = sys.stdout,
-        level = level or config.LOG_LEVEL,
-        colorize = True,
-        backtrace = False,
-        format = LOG_FORMAT["stdout"],
-    )
+    @classmethod
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    def configure(cls, level: str | None = None) -> None:
+        """
+        Rebuild the sinks, at import and again when -v asks for DEBUG.
 
-    if config.LOG_TO_FILE:
-        config.FOLDER_LOG.mkdir(parents = True, exist_ok = True)
+        Inputs:
+        - level: the console level to use instead of the configured one.
+        Outputs:
+        - nothing; `Log` is reconfigured for the whole process.
+        """
+
+        # `Config` is a NamedTuple *type*; its fields are only readable on an
+        # instance. `Config.LOG_LEVEL` is a descriptor, not a string.
+        config = Config()
+        Log.remove()
         Log.add(
-            sink = str(config.FOLDER_LOG / LOGFILE_FORMAT),
-            level = "DEBUG",
-            colorize = False,
-            format = LOG_FORMAT["file"],
-            encoding = "utf-8",
+            sink = sys.stdout,
+            level = level or config.LOG_LEVEL,
+            colorize = True,
+            backtrace = False,
+            format = LOG_FORMAT["stdout"],
         )
 
+        if config.LOG_TO_FILE:
+            config.FOLDER_LOG.mkdir(parents = True, exist_ok = True)
+            Log.add(
+                sink = str(config.FOLDER_LOG / LOGFILE_FORMAT),
+                level = "DEBUG",
+                colorize = False,
+                format = LOG_FORMAT["file"],
+                encoding = "utf-8",
+            )
 
-configure()
 
-__all__ = ["Log", "LOG_FORMAT", "LOGFILE_FORMAT", "configure"]
+Logging.configure()
+
+__all__ = ["Log", "Logging", "LOG_FORMAT", "LOGFILE_FORMAT"]

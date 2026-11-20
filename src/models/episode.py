@@ -7,10 +7,11 @@ structure and not a pile of print statements.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import Any
 
 
 @dataclass
-#▄▄▄▄▄▄▄▄▄▄
+#▄▄▄▄▄▄▄▄▄
 class Step:
     """
     One action taken, and what the phone said afterwards.
@@ -31,7 +32,7 @@ class Step:
 
     n: int
     screen: str
-    action: dict | None
+    action: dict[str, Any] | None
     result: str
     error: str | None = None
     prompt_tokens: int = 0
@@ -39,7 +40,7 @@ class Step:
 
 
 @dataclass
-#▄▄▄▄▄▄▄▄▄▄▄▄▄
+#▄▄▄▄▄▄▄▄▄▄▄▄
 class Episode:
     """
     One run of one task: the steps it took and how it ended.
@@ -67,7 +68,7 @@ class Episode:
     duration_s: float = 0.0
 
     @property
-    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     def tool_calls(self) -> int:
         """
         Count the actions that did something, leaving out `done`.
@@ -82,7 +83,7 @@ class Episode:
         return sum(1 for s in acting if (s.action.get("tool") != "done"))
 
     @property
-    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     def errors(self) -> int:
         """
         Count the steps the phone refused.
@@ -96,7 +97,7 @@ class Episode:
         return sum(1 for s in self.steps if (s.error))
 
     @property
-    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     def prompt_tokens(self) -> int:
         """
         Sum the input tokens the brain reported.
@@ -108,7 +109,7 @@ class Episode:
         return sum(s.prompt_tokens for s in self.steps)
 
     @property
-    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     def completion_tokens(self) -> int:
         """
         Sum the output tokens the brain reported.

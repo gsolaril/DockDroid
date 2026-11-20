@@ -12,13 +12,17 @@ measure exactly how much.
 
 from __future__ import annotations
 
-from ..harness.render import history_text
+from typing import Any
+
+from ..harness.render import Render
 from ..harness.tools import SYSTEM
+from ..models.episode import Step
+from ..models.interfaces import BaseBrain
 from ..utils import Log
 
 
-#▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-class LLMBrain:
+#▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+class LLMBrain(BaseBrain):
     """
     The same one-decision interface, answered by a hosted model.
 
@@ -28,11 +32,11 @@ class LLMBrain:
     Outputs:
     - `decide()`: one tool call, plus the usage the provider reported.
     Intent:
-    - the only brain that costs money, so it sits behind the same protocol
+    - the only brain that costs money, so it sits behind the same base
       as the free ones and can be swapped without touching the loop.
     """
 
-    #▄▄▄▄▄▄▄▄▄▄▄▄▄
+    #▄▄▄▄▄▄▄▄▄▄▄▄
     def __init__(
         self, model: str = "claude-sonnet-4-5", api_key: str | None = None
     ) -> None:
@@ -47,8 +51,14 @@ class LLMBrain:
         self.model = model
         self.api_key = api_key
 
-    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-    def decide(self, goal: str, observation: str, history: list, tools: list):
+    #▄▄▄▄▄▄▄▄▄▄
+    def decide(
+        self,
+        goal: str,
+        observation: str,
+        history: list[Step],
+        tools: list[dict[str, Any]],
+    ) -> tuple[dict[str, Any], dict[str, int]]:
         """
         Ask the model for one tool call.
 
@@ -73,11 +83,11 @@ class LLMBrain:
 
         user = (
             f"GOAL: {goal}\n\n"
-            f"HISTORY (already done, do not repeat):\n{history_text(history)}\n\n"
+            f"HISTORY (already done, do not repeat):\n{Render.history(history)}\n\n"
             f"CURRENT SCREEN:\n{observation}\n\n"
             "Choose the single next action."
         )
-        schema = [
+        schema: list[dict[str, Any]] = [
             {
                 "name": t["name"],
                 "description": t["description"],
@@ -94,13 +104,13 @@ class LLMBrain:
             messages = [{"role": "user", "content": user}],
         )
 
-        action: dict = {"tool": "__invalid__"}
+        action: dict[str, Any] = {"tool": "__invalid__"}
         for block in resp.content:
             if getattr(block, "type", None) == "tool_use":
                 action = {"tool": block.name, **block.input}
                 break
 
-        usage = {
+        usage: dict[str, int] = {
             "prompt_tokens": resp.usage.input_tokens,
             "completion_tokens": resp.usage.output_tokens,
         }

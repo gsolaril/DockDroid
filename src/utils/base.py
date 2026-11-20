@@ -16,7 +16,7 @@ _FOLDER_UTILS = Path(__file__).resolve().parent
 _FOLDER_ROOT = _FOLDER_UTILS.parent.parent
 
 
-#▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+#▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
 class Config(NamedTuple):
     """
     Every path and setting the package reads, resolved once at import.
@@ -41,7 +41,7 @@ class Config(NamedTuple):
     LOG_LEVEL: str = os.getenv("DOCKDROID_LOG_LEVEL", "INFO").upper()
     MODEL: str = os.getenv("DOCKDROID_MODEL", "claude-sonnet-4-5")
 
-    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     def __repr__(self) -> str:
         """
         Render the settings one per line, prefixed with an arrow.

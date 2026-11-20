@@ -1,35 +1,51 @@
 """The two seams of the whole system, written down as types.
 
 Everything above the phone and everything below the brain depends only on these
-two shapes. That is why the real phone layer can replace `FakePhone` with a
+two bases. That is why the real phone layer can replace `FakePhone` with a
 redroid container, and a real model can replace `ScriptedBrain`, without
 touching the loop: the loop was never talking to a concrete class.
 
-`Protocol` rather than an abstract base class on purpose: structural typing
-keeps both sides ignorant of each other, which is what makes the fake phone a
-real substitute instead of a mock.
+Abstract base classes rather than protocols on purpose: a subclass states the
+seam it implements, and a missing method fails when the object is built instead
+of three steps into a run.
 """
 
 from __future__ import annotations
 
-from typing import Any, Protocol, runtime_checkable
+from abc import ABC, abstractmethod
+from typing import Any
+
+from .episode import Step
 
 
-@runtime_checkable
-#▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-class Phone(Protocol):
+#▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+class BasePhone(ABC):
     """
-    What the loop is allowed to assume about a phone. Two methods, no more.
+    What the loop is allowed to assume about a phone. One lifecycle, two verbs.
 
     Outputs:
+    - `reset()`: a fresh session, before the first observation.
     - `observe()`: the current screen as plain data.
     - `perform()`: a short status for one action, or a raised `ToolError`.
     Intent:
-    - the loop holds a `Phone`, never a concrete class, so the fake and a real
-      device are interchangeable behind these two methods.
+    - the loop holds a `BasePhone`, never a concrete class, so the fake and a
+      real device are interchangeable behind these three methods.
     """
 
-    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    @abstractmethod
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    def reset(self) -> None:
+        """
+        Put the device back to a fresh session.
+
+        Outputs:
+        - nothing; the next `observe()` shows the starting screen.
+        Intent:
+        - one run must never inherit another run's screen, stack or draft.
+        """
+
+    @abstractmethod
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     def observe(self) -> dict[str, Any]:
         """
         Return the current screen as plain data.
@@ -40,7 +56,8 @@ class Phone(Protocol):
         - read-only and never raising, so observing cannot fail a run.
         """
 
-    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    @abstractmethod
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     def perform(self, action: dict[str, Any]) -> str:
         """
         Execute one action and return a short status, or raise `ToolError`.
@@ -55,9 +72,8 @@ class Phone(Protocol):
         """
 
 
-@runtime_checkable
-#▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-class Brain(Protocol):
+#▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+class BaseBrain(ABC):
     """
     What the loop is allowed to assume about a model. One method.
 
@@ -68,9 +84,14 @@ class Brain(Protocol):
       two stay measurable against each other.
     """
 
-    #▄▄▄▄▄▄▄▄▄▄▄
+    @abstractmethod
+    #▄▄▄▄▄▄▄▄▄▄
     def decide(
-        self, goal: str, observation: str, history: list, tools: list
+        self,
+        goal: str,
+        observation: str,
+        history: list[Step],
+        tools: list[dict[str, Any]],
     ) -> tuple[dict[str, Any], dict[str, int]]:
         """
         Choose the single next action.

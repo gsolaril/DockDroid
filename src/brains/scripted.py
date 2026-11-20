@@ -11,11 +11,15 @@ ambiguous.
 
 from __future__ import annotations
 
+from typing import Any
+
+from ..models.episode import Step
+from ..models.interfaces import BaseBrain
 from ..utils import Log
 
 
-#▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-class ScriptedBrain:
+#▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+class ScriptedBrain(BaseBrain):
     """
     A brain that reads its answer out of a table.
 
@@ -28,8 +32,8 @@ class ScriptedBrain:
     - the reference line every other brain is measured against, at zero cost.
     """
 
-    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-    def __init__(self, plans: dict[str, list[dict]]) -> None:
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    def __init__(self, plans: dict[str, list[dict[str, Any]]]) -> None:
         """
         Hold the plans, without copying or validating them.
 
@@ -39,8 +43,14 @@ class ScriptedBrain:
 
         self.plans = plans
 
-    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-    def decide(self, goal: str, observation: str, history: list, tools: list):
+    #▄▄▄▄▄▄▄▄▄▄
+    def decide(
+        self,
+        goal: str,
+        observation: str,
+        history: list[Step],
+        tools: list[dict[str, Any]],
+    ) -> tuple[dict[str, Any], dict[str, int]]:
         """
         Return the next planned action.
 
