@@ -6,8 +6,24 @@ from dataclasses import dataclass
 from typing import Callable
 
 
-@dataclass(frozen=True)
+@dataclass(frozen = True)
+#▄▄▄▄▄▄▄▄▄▄
 class Task:
+    """
+    One goal, one check, one step budget.
+
+    Inputs:
+    - id: the short name the CLI and the report use.
+    - goal: the sentence a user would say, handed to the brain verbatim.
+    - check: a predicate over the phone, written without the plan.
+    - max_steps: the budget the loop stops at, when the brain does not.
+    Outputs:
+    - a frozen definition, so no run can widen its own budget.
+    Intent:
+    - the check never asks the brain anything, which is what makes a run
+      scoreable at all.
+    """
+
     id: str
     goal: str
     check: Callable[[object], bool]
