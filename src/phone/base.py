@@ -11,8 +11,19 @@ from __future__ import annotations
 from ..models.interfaces import Phone
 
 
+#▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
 class ToolError(Exception):
-    """An action the phone refused. A normal event, not a crash."""                 
+    """
+    An action the phone refused. A normal event, not a crash.
+
+    Inputs:
+    - message: what was wrong with the action, handed to the model verbatim.
+    Outputs:
+    - nothing; the harness records the message as the step's error.
+    Intent:
+    - a refusal is data the model can act on, so it travels as an exception
+      the loop already expects instead of a crashed process.
+    """
 
 
 __all__ = ["Phone", "ToolError"]
