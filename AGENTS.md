@@ -122,6 +122,23 @@ Content follows the Inputs / Outputs / intent template: what goes in, what comes
 out, why the thing exists. One bullet per item. Do not restate the signature in
 prose, and do not leave a docstring that only repeats the class name.
 
+```python
+    """
+    One action taken, and what the phone said afterwards.
+
+    Inputs:
+    - n: the step number inside the episode.
+    - screen: the screen the action was taken on.
+    Outputs:
+    - result: the status string the phone returned.
+    Intent:
+    - the transcript is the record; nothing happens off it.
+    """
+```
+
+An element with nothing to say in a section drops that section; a test method
+with no inputs and no outputs keeps only its summary line.
+
 ### Overlines above every class and function
 
 Every `class` and every `def` gets a `#▄▄▄…` overline immediately above the
@@ -204,7 +221,10 @@ reason. A mass reformat happens only when it is explicitly asked for.
 
 ## Verification
 
-- `pytest -q` must pass. At 0.1 that is 30 tests, all offline.
+- `python -m unittest discover -s tests -t .` must pass. At 0.1 that is 24 test
+  methods, 30 cases counting the broken-mode subtests, all offline.
+- The suite is `unittest`, not `pytest`. Plain `unittest` is in the standard
+  library: a parameterised case is a `subTest`, never a new dependency.
 - `LLMBrain` has not been exercised on a machine without an API key: treat its
   first live run as a debugging session, not as a result.
 - Do not add a dev dependency, a fixture or a test framework for a one-off check.

@@ -24,19 +24,12 @@ dynamic = ["dependencies"]
 [project.scripts]
 dockdroid = "src.main:main"
 
-[project.optional-dependencies]
-dev = ["pytest>=8"]
-
 [tool.setuptools.dynamic]
 dependencies = {file = ["requirements.txt"]}
 
 # `src` is an importable top-level package, exactly like LTX-Python.
 [tool.setuptools.packages.find]
 include = ["src*"]
-
-[tool.pytest.ini_options]
-pythonpath = ["."]
-testpaths = ["tests"]
 
 [tool.ruff]
 line-length = 100

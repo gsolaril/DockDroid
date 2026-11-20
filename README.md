@@ -61,7 +61,7 @@ src/
                           llm.py (real model)
   tasks/                  demo.py (the ten tasks), plans.py (reference traces)
   utils/                  base.py (Config), logger.py (loguru sinks)
-tests/                    phone, brains and scorer tests (pytest)
+tests/                    phone, brains and scorer tests (unittest)
 log/                      one file per day; gitignored, created at runtime
 ```
 
@@ -94,7 +94,7 @@ python -m src -t apply_job -v
 python -m src --brain broken         # the four fault-injection profiles
 python -m src --brain broken -m rush
 python -m src --brain llm            # the real model; needs ANTHROPIC_API_KEY
-python -m pytest -q                  # the rig tests itself
+python -m unittest discover -s tests -t .   # the rig tests itself
 ```
 
 Logs go to stdout at `INFO` (`DEBUG` with `-v`) and to `log/YYYYMMDD.log` at
