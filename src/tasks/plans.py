@@ -4,8 +4,8 @@ This is not cheating -- it is a unit test of everything except the model. If a
 plan that is correct by inspection fails, the bug is ours.
 
 It doubles as documentation: the shortest known trace for each task is a useful
-benchmark for "how many steps should this cost?". The oracle's 3.40 mean steps is
-the floor the model is measured against.
+benchmark for "how many steps should this cost?". The oracle's 3.40 mean steps
+is the floor every other brain is measured against.
 """
 
 from __future__ import annotations
@@ -36,7 +36,10 @@ PLANS: dict[str, list[dict]] = {
         {"tool": "tap", "element": "job_3_open"},
         {"tool": "done", "summary": "Backend Engineer detail page is open"},
     ],
-    "Apply to the 'Malware Analyst' job with the name 'Ada Lovelace' and the email 'ada@example.com'.": [
+    (
+        "Apply to the 'Malware Analyst' job with the name 'Ada Lovelace' and "
+        "the email 'ada@example.com'."
+    ): [
         {"tool": "tap", "element": "nav_jobs"},
         {"tool": "tap", "element": "job_2_apply"},
         {"tool": "type_text", "element": "form_name", "text": "Ada Lovelace"},
@@ -58,11 +61,18 @@ PLANS: dict[str, list[dict]] = {
         {"tool": "tap", "element": "chat_2"},
         {"tool": "done", "summary": "conversation with Team Lead - Axiom is open"},
     ],
-    "Open the 'Quant Developer' application form, then cancel it without applying. When you are done I want to be on the jobs list with nothing sent.": [
+    (
+        "Open the 'Quant Developer' application form, then cancel it without "
+        "applying. When you are done I want to be on the jobs list with "
+        "nothing sent."
+    ): [
         {"tool": "tap", "element": "nav_jobs"},
         {"tool": "tap", "element": "job_1_apply"},
         {"tool": "tap", "element": "form_cancel"},
         {"tool": "tap", "element": "nav_back"},
-        {"tool": "done", "summary": "form cancelled, nothing sent, back on jobs list"},
+        {
+            "tool": "done",
+            "summary": "form cancelled, nothing sent, back on jobs list",
+        },
     ],
 }

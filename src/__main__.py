@@ -1,3 +1,5 @@
+"""Run the command line as `python -m src`."""
+
 import sys
 
 from .main import main

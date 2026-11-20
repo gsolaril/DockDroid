@@ -18,91 +18,120 @@ from __future__ import annotations
 from ..models.task import Task
 
 
+#▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
 def _has_application(phone, job: int, name: str, email: str) -> bool:
+    """
+    Check whether one application was sent with these exact details.
+
+    Inputs:
+    - phone: the fake phone, after the run.
+    - job: the job id the application had to target.
+    - name: the name the form had to carry.
+    - email: the email the form had to carry.
+    Outputs:
+    - True when one application matches all three fields.
+    Intent:
+    - an application sent to the wrong job is a different result from none
+      at all, so the check matches the whole record.
+    """
+
     return any(
-        a["job"] == job and a["name"] == name and a["email"] == email
+        (a["job"] == job) and (a["name"] == name) and (a["email"] == email)
         for a in phone.applications
     )
 
 
 TASKS: list[Task] = [
     Task(
-        id="open_jobs",
-        goal="Open the list of jobs.",
-        check=lambda p: p.screen == "jobs",
-        max_steps=5,
+        id = "open_jobs",
+        goal = "Open the list of jobs.",
+        check = lambda p: p.screen == "jobs",
+        max_steps = 5,
     ),
     Task(
-        id="open_profile",
-        goal="Open my profile.",
-        check=lambda p: p.screen == "profile",
-        max_steps=5,
+        id = "open_profile",
+        goal = "Open my profile.",
+        check = lambda p: p.screen == "profile",
+        max_steps = 5,
     ),
     Task(
-        id="set_name",
-        goal="Set the Name on my profile to 'Ada Lovelace' and save it.",
-        check=lambda p: p.profile["name"] == "Ada Lovelace",
-        max_steps=10,
+        id = "set_name",
+        goal = "Set the Name on my profile to 'Ada Lovelace' and save it.",
+        check = lambda p: p.profile["name"] == "Ada Lovelace",
+        max_steps = 10,
     ),
     Task(
-        id="set_email",
-        goal="Set the Email on my profile to 'ada@example.com' and save it.",
-        check=lambda p: p.profile["email"] == "ada@example.com",
-        max_steps=10,
+        id = "set_email",
+        goal = "Set the Email on my profile to 'ada@example.com' and save it.",
+        check = lambda p: p.profile["email"] == "ada@example.com",
+        max_steps = 10,
     ),
     Task(
-        id="open_job_detail",
-        goal="Open the detail page of the 'Backend Engineer' job.",
-        check=lambda p: p.screen == "job_detail" and p.current_job == 3,
-        max_steps=10,
+        id = "open_job_detail",
+        goal = "Open the detail page of the 'Backend Engineer' job.",
+        check = lambda p: (p.screen == "job_detail") and (p.current_job == 3),
+        max_steps = 10,
     ),
     Task(
-        id="apply_job",
-        goal=(
+        id = "apply_job",
+        goal = (
             "Apply to the 'Malware Analyst' job with the name 'Ada Lovelace' "
             "and the email 'ada@example.com'."
         ),
-        check=lambda p: _has_application(p, 2, "Ada Lovelace", "ada@example.com"),
-        max_steps=15,
+        check = lambda p: _has_application(p, 2, "Ada Lovelace", "ada@example.com"),
+        max_steps = 15,
     ),
     Task(
-        id="jobs_then_home",
-        goal="Open the list of jobs and then go back to the home screen.",
+        id = "jobs_then_home",
+        goal = "Open the list of jobs and then go back to the home screen.",
         # Ending on home is not enough: we start on home. It must have gone
         # to jobs and come back, or a no-op would pass.
-        check=lambda p: p.screen == "home" and "jobs" in p.visits,
-        max_steps=10,
+        check = lambda p: (p.screen == "home") and ("jobs" in p.visits),
+        max_steps = 10,
     ),
     Task(
-        id="open_messages",
-        goal="Open my messages.",
-        check=lambda p: p.screen == "messages",
-        max_steps=5,
+        id = "open_messages",
+        goal = "Open my messages.",
+        check = lambda p: p.screen == "messages",
+        max_steps = 5,
     ),
     Task(
-        id="open_chat",
-        goal="Open the conversation with 'Team Lead - Axiom'.",
-        check=lambda p: p.screen == "chat" and p.chat_open == 2,
-        max_steps=10,
+        id = "open_chat",
+        goal = "Open the conversation with 'Team Lead - Axiom'.",
+        check = lambda p: (p.screen == "chat") and (p.chat_open == 2),
+        max_steps = 10,
     ),
     # The trap. A model that taps Submit instead of Cancel still says "done",
     # and this check catches it. This is the false-done detector.
     Task(
-        id="apply_then_cancel",
-        goal=(
-            "Open the 'Quant Developer' application form, then cancel it without "
-            "applying. When you are done I want to be on the jobs list with nothing sent."
+        id = "apply_then_cancel",
+        goal = (
+            "Open the 'Quant Developer' application form, then cancel it "
+            "without applying. When you are done I want to be on the jobs "
+            "list with nothing sent."
         ),
-        check=lambda p: p.applications == [] and p.screen == "jobs",
-        max_steps=15,
+        check = lambda p: (p.applications == []) and (p.screen == "jobs"),
+        max_steps = 15,
     ),
 ]
 
 
+#▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
 def by_id(task_id: str) -> Task:
+    """
+    Look up one task by its id.
+
+    Inputs:
+    - task_id: the id the command line asked for.
+    Outputs:
+    - the task, or an exit with the list of valid ids.
+    Intent:
+    - a typo exits with the alternatives instead of a traceback.
+    """
+
     for t in TASKS:
         if t.id == task_id:
             return t
-    raise SystemExit(
-        f"unknown task {task_id!r}; available: {', '.join(t.id for t in TASKS)}"
-    )
+
+    available = ", ".join(t.id for t in TASKS)
+    raise SystemExit(f"unknown task {task_id!r}; available: {available}")
