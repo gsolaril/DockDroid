@@ -1,10 +1,9 @@
 """Base configuration: paths and settings shared by every module.
 
-Same idea as LTX-Python's `src/utils/base.py`: one place that knows where the
-repository lives, so no other module has to guess with `..` or `os.getcwd()`.
-Settings come from the environment, not from a JSON file -- there is nothing to
-configure yet that a shell one-liner cannot express, and fewer moving parts is
-the point of lesson 0.x.
+One place knows where the repository lives, so no other module has to guess
+with `..` or `os.getcwd()`. Settings come from the environment rather than a
+config file: there is nothing to configure that a shell one-liner cannot
+express, and fewer moving parts is the point.
 """
 
 from __future__ import annotations
@@ -17,7 +16,24 @@ _FOLDER_UTILS = Path(__file__).resolve().parent
 _FOLDER_ROOT = _FOLDER_UTILS.parent.parent
 
 
+#▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
 class Config(NamedTuple):
+    """
+    Every path and setting the package reads, resolved once at import.
+
+    Inputs:
+    - FOLDER_ROOT: the repository root, two levels above this file.
+    - FOLDER_SRC: the package directory itself.
+    - FOLDER_LOG: where the daily log files are written.
+    - LOG_TO_FILE: whether the file sink is built at all.
+    - LOG_LEVEL: the console level, from `DOCKDROID_LOG_LEVEL`.
+    - MODEL: the default model name, from `DOCKDROID_MODEL`.
+    Outputs:
+    - an immutable record, so no module can reassign a path at runtime.
+    Intent:
+    - one source of truth for locations; no module walks `..` on its own.
+    """
+
     FOLDER_ROOT: Path = _FOLDER_ROOT
     FOLDER_SRC: Path = _FOLDER_ROOT / "src"
     FOLDER_LOG: Path = _FOLDER_ROOT / "log"
@@ -25,5 +41,16 @@ class Config(NamedTuple):
     LOG_LEVEL: str = os.getenv("DOCKDROID_LOG_LEVEL", "INFO").upper()
     MODEL: str = os.getenv("DOCKDROID_MODEL", "claude-sonnet-4-5")
 
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     def __repr__(self) -> str:
-        return "\n => ".join(f"{key}: {value}" for key, value in self._asdict().items())
+        """
+        Render the settings one per line, prefixed with an arrow.
+
+        Outputs:
+        - a block a run can print above its first step.
+        Intent:
+        - a run's paths and model are visible in the log, not implied.
+        """
+
+        pairs = (f"{key}: {value}" for key, value in self._asdict().items())
+        return "\n => ".join(pairs)
