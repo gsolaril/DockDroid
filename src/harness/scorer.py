@@ -180,6 +180,19 @@ class Scorer:
         print(f"false-done       {false_done}/{n}")
         print(f"mean steps       {steps:.2f}")
         print(f"mean tokens      {tokens:.0f}   (estimated: characters / 4)")
+
+        # Timing, split by operation: the whole point of profiling is that
+        # "slow" becomes a name and a number.
+        ops: dict[str, int] = {}
+        for r in results:
+            for name, micros in r.episode.micros.items():
+                ops[name] = ops.get(name, 0) + micros
+        spend = "  ".join(
+            f"{name} {micros / n:.0f}" for name, micros in sorted(ops.items())
+        )
+        wall = sum(r.episode.duration_us for r in results) / n
+        print(f"mean micros      {spend}   (per task)")
+        print(f"mean wall clock  {wall / 1000:.1f} ms per task")
         print()
         Log.info(cls.summarise(results))
 

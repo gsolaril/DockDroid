@@ -24,6 +24,7 @@ class Step:
     - error: the `ToolError` message, when the phone refused the action.
     - prompt_tokens: tokens the brain reported sending, if any.
     - completion_tokens: tokens the brain reported receiving, if any.
+    - micros: how many microseconds each operation of this step took.
     Outputs:
     - one row of the transcript, which is the only evidence a run leaves.
     Intent:
@@ -37,6 +38,7 @@ class Step:
     error: str | None = None
     prompt_tokens: int = 0
     completion_tokens: int = 0
+    micros: dict[str, int] = field(default_factory = dict)
 
 
 @dataclass
@@ -47,12 +49,14 @@ class Episode:
 
     Inputs:
     - task_id: the id of the task being attempted.
+    - run_id: the identifier the timing rows of this run are filed under.
     - goal: the goal text handed to the brain, unchanged.
     - steps: every step, in the order it happened.
     - claimed_done: whether the brain asserted it had finished.
     - summary: the brain's own closing sentence.
     - stop_reason: `done` when the brain stopped, `budget` when the loop did.
     - duration_s: wall-clock seconds the run took.
+    - duration_us: the same, in whole microseconds.
     Outputs:
     - the totals below, derived from the steps rather than stored alongside.
     Intent:
@@ -61,11 +65,13 @@ class Episode:
 
     task_id: str
     goal: str
+    run_id: str = ""
     steps: list[Step] = field(default_factory = list)
     claimed_done: bool = False
     summary: str = ""
     stop_reason: str = "budget"  # done | budget
     duration_s: float = 0.0
+    duration_us: int = 0
 
     @property
     #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
@@ -119,3 +125,22 @@ class Episode:
         """
 
         return sum(s.completion_tokens for s in self.steps)
+
+    @property
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    def micros(self) -> dict[str, int]:
+        """
+        Sum the step measurements, by operation.
+
+        Outputs:
+        - operation name -> total microseconds across every step.
+        Intent:
+        - the report asks one question per run: where the time went.
+        """
+
+        totals: dict[str, int] = {}
+        for step in self.steps:
+            for name, micros in step.micros.items():
+                totals[name] = totals.get(name, 0) + micros
+
+        return totals

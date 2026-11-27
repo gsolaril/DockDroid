@@ -25,6 +25,9 @@ class Config(NamedTuple):
     - FOLDER_ROOT: the repository root, two levels above this file.
     - FOLDER_SRC: the package directory itself.
     - FOLDER_LOG: where the daily log files are written.
+    - FOLDER_DB: where the telemetry database is written.
+    - DB_TELEMETRY: the file name of the timing timeseries.
+    - PROFILE: whether timings are written, from `DOCKDROID_PROFILE`.
     - LOG_TO_FILE: whether the file sink is built at all.
     - LOG_LEVEL: the console level, from `DOCKDROID_LOG_LEVEL`.
     - MODEL: the default model name, from `DOCKDROID_MODEL`.
@@ -37,6 +40,9 @@ class Config(NamedTuple):
     FOLDER_ROOT: Path = _FOLDER_ROOT
     FOLDER_SRC: Path = _FOLDER_ROOT / "src"
     FOLDER_LOG: Path = _FOLDER_ROOT / "log"
+    FOLDER_DB: Path = _FOLDER_ROOT / "db"
+    DB_TELEMETRY: str = "telemetry.sqlite"
+    PROFILE: bool = os.getenv("DOCKDROID_PROFILE", "1") == "1"
     LOG_TO_FILE: bool = True
     LOG_LEVEL: str = os.getenv("DOCKDROID_LOG_LEVEL", "INFO").upper()
     MODEL: str = os.getenv("DOCKDROID_MODEL", "claude-sonnet-4-5")

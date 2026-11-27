@@ -60,9 +60,11 @@ src/
   brains/                 scripted.py (oracle), broken.py (injection profiles),
                           llm.py (real model)
   tasks/                  demo.py (the ten tasks), plans.py (reference traces)
-  utils/                  base.py (Config), logger.py (loguru sinks)
-tests/                    phone, brains and scorer tests (unittest)
+  utils/                  base.py (Config), logger.py (loguru sinks),
+                          metrics.py (microsecond timings)
+tests/                    phone, brains, metrics and scorer tests (unittest)
 log/                      one file per day; gitignored, created at runtime
+db/                       telemetry.sqlite; gitignored, created at runtime
 ```
 
 | Path | Role | Deterministic? |
@@ -99,6 +101,26 @@ python -m unittest discover -s tests -t .   # the rig tests itself
 
 Logs go to stdout at `INFO` (`DEBUG` with `-v`) and to `log/YYYYMMDD.log` at
 `DEBUG`, always.
+
+## Delay profiling
+
+Every operation in the loop is timed in microseconds — `reset`, `observe`,
+`render` (prompt assembly), `decide` and `perform` — three ways at once:
+
+- `-v` prints one `[time]` line per operation through the normal log sink.
+- `Step.micros` carries the per-step breakdown, so a transcript explains itself.
+- `db/telemetry.sqlite` keeps the timeseries: one row per measurement, with
+  `ts`, `run_id`, `task_id`, `step`, `operation` and `micros`. No server, no
+  dependency, readable with any SQLite client:
+
+```sql
+SELECT operation, COUNT(*), AVG(micros) FROM timing GROUP BY operation;
+```
+
+`DOCKDROID_PROFILE=0` keeps the log lines and stops the writes, for a run where
+writing to the database would distort what it measures. The report closes with
+the mean microseconds per operation and the mean wall clock per task, which is
+the number to quote when someone asks whether the harness or the model is slow.
 
 ## What the numbers mean
 

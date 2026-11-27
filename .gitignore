@@ -21,3 +21,9 @@ log/*
 # Private working notes: local only, never published.
 COURSE.md
 NOTES.md
+
+# Telemetry timeseries (created at runtime)
+db/
+
+# Scratch probes and one-off experiments: local only, never published.
+scratch/
