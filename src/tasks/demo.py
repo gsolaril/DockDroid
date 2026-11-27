@@ -15,6 +15,8 @@ score by 10 points and you cannot tell a real improvement from luck.
 
 from __future__ import annotations
 
+from typing import ClassVar
+
 from ..models.task import Task
 from ..phone.fake import FakePhone
 
@@ -34,7 +36,7 @@ class Tasks:
       compared with its verdict without hunting through the harness.
     """
 
-    ALL: list[Task] = [
+    ALL: ClassVar[list[Task]] = [
         Task(
             id = "open_jobs",
             goal = "Open the list of jobs.",

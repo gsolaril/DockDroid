@@ -36,5 +36,10 @@ line-length = 100
 target-version = "py310"
 
 [tool.ruff.lint]
-# House style spaces defaults and keyword arguments (n = 3, key = value).
-ignore = ["E251", "E252"]
+# 0.17 enables 407 rules when `select` is absent. Name the set, so an upgrade
+# cannot add findings on its own.
+select = ["F", "E", "W", "I", "UP", "B", "RUF"]
+# House style writes one space around every `=`, defaults included, which
+# E251 and E252 would flag. RUF022 would alphabetise `__all__`; the house
+# groups the classes first and the constants last.
+ignore = ["E251", "E252", "RUF022"]

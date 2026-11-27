@@ -11,6 +11,9 @@ loguru>=0.7.3
 
 anthropic>=0.40.0
 
+# The linter (AGENTS.md, Columns). Not imported at runtime: `python -m ruff check .`.
+ruff>=0.17.6
+
 # The real phone layer (lesson 1.x) -- uncomment when it arrives:
 # uiautomator2==3.4.0
 # adbutils>=2.5.0

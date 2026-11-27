@@ -26,10 +26,10 @@ transcript.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, ClassVar
 
-from ..models.interfaces import BaseBrain
 from ..models.episode import Step
+from ..models.interfaces import BaseBrain
 from ..utils import Log
 
 BROKEN_MODES = ("rush", "skip", "wrong", "ghost")
@@ -53,7 +53,7 @@ class BrokenBrain(BaseBrain):
     MODES = BROKEN_MODES
 
     # Plausible ids a model would invent if it were guessing from the prompt.
-    GHOST: dict[str, str] = {
+    GHOST: ClassVar[dict[str, str]] = {
         "nav_jobs": "nav_settings",
         "nav_messages": "nav_inbox",
         "nav_profile": "nav_account",

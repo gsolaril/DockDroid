@@ -7,6 +7,7 @@ is not broken; the broken brains prove it is not a cheerleader.
 
 import unittest
 from collections.abc import Callable
+from functools import partial
 
 from src.brains import BrokenBrain, ScriptedBrain
 from src.harness import Scorer
@@ -38,9 +39,9 @@ class EvalCase(unittest.TestCase):
 
         factory: Callable[[], BaseBrain]
         if mode is None:
-            factory = lambda: ScriptedBrain(PLANS)
+            factory = partial(ScriptedBrain, PLANS)
         else:
-            factory = lambda: BrokenBrain(PLANS, mode = mode)
+            factory = partial(BrokenBrain, PLANS, mode = mode)
 
         return [Scorer.run_task(task, factory) for task in Tasks.ALL]
 

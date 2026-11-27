@@ -58,10 +58,12 @@ src/
   harness/                tools.py (schema), render.py (observation), loop.py,
                           scorer.py
   brains/                 scripted.py (oracle), broken.py (injection profiles),
-                          llm.py (real model)
+                          qwen.py (self-hosted model), llm.py (hosted model)
   tasks/                  demo.py (the ten tasks), plans.py (reference traces)
   utils/                  base.py (Config), logger.py (loguru sinks),
-                          metrics.py (microsecond timings)
+                          metrics.py (microsecond timings),
+                          vault.py (KV secrets)
+scripts/                  probe_qwen.py, the manual check against the server
 tests/                    phone, brains, metrics and scorer tests (unittest)
 log/                      one file per day; gitignored, created at runtime
 db/                       telemetry.sqlite; gitignored, created at runtime
@@ -75,7 +77,8 @@ db/                       telemetry.sqlite; gitignored, created at runtime
 | `src/harness/scorer.py` | The scorer and the report | yes |
 | `src/brains/scripted.py` | `ScriptedBrain`: the oracle | yes |
 | `src/brains/broken.py` | `BrokenBrain`: fault injection profiles | yes |
-| `src/brains/llm.py` | `LLMBrain`: the real model | no |
+| `src/brains/qwen.py` | `QwenBrain`: the self-hosted model | no |
+| `src/brains/llm.py` | `LLMBrain`: the hosted model | no |
 | `src/tasks/demo.py` | The eval set: 10 tasks, each with an automatic check | yes |
 | `src/tasks/plans.py` | The shortest known trace for each task | yes |
 
@@ -95,8 +98,10 @@ python -m src -v                     # same, with the DEBUG log and transcripts
 python -m src -t apply_job -v
 python -m src --brain broken         # the four fault-injection profiles
 python -m src --brain broken -m rush
-python -m src --brain llm            # the real model; needs ANTHROPIC_API_KEY
+python -m src --brain qwen           # the self-hosted model; needs a server
+python -m src --brain llm            # the hosted one; needs ANTHROPIC_API_KEY
 python -m unittest discover -s tests -t .   # the rig tests itself
+python -m ruff check .                      # the linter; zero findings
 ```
 
 Logs go to stdout at `INFO` (`DEBUG` with `-v`) and to `log/YYYYMMDD.log` at
@@ -121,6 +126,48 @@ SELECT operation, COUNT(*), AVG(micros) FROM timing GROUP BY operation;
 writing to the database would distort what it measures. The report closes with
 the mean microseconds per operation and the mean wall clock per task, which is
 the number to quote when someone asks whether the harness or the model is slow.
+
+## The model is self-hosted
+
+The baseline comes from a Qwen model served on the author's own GPU, not from a
+metered API. Anything that speaks the OpenAI chat-completions shape works —
+vLLM is the reference — so the brain is one HTTP POST per step with no provider
+SDK in the tree.
+
+```bash
+# the server, on the machine with the GPU
+export DOCKDROID_QWEN_URL=http://gpu.lan:8000/v1
+export DOCKDROID_QWEN_MODEL=qwen3-27b      # the name the server was started with
+
+python -m scripts.probe_qwen              # one prompt, one answer, one latency
+python -m src --brain qwen                # all ten tasks against it
+```
+
+`scripts/probe_qwen.py` is deliberately outside `tests/`: unittest discovery
+must never import a script that needs a GPU, a socket and a key.
+
+Two protocols exist because a self-hosted server may not have a function-call
+parser in its chat template. Native `tool_calls` is tried first; a 400 or 422
+switches the whole run to "answer with one JSON object in the text", and that
+decision is made once, not on every step.
+
+The key is never a file in this repository. `Secrets` resolves it in order:
+
+1. `DOCKDROID_API_KEY`, if the shell sets it — the operator's choice for this
+   process, and the way to override the machine for one run.
+2. Hashicorp Vault KV v2, through `VAULT_ADDR` and `VAULT_TOKEN`, reading the
+   field `api_key` at `DOCKDROID_VAULT_PATH` (default `dockdroid/model`).
+3. Nothing — and then the call is sent unauthenticated, which is what a local
+   vLLM started without `--api-key` expects.
+
+To put the key in Vault once:
+
+```bash
+vault kv put secret/dockdroid/model api_key="$(cat ~/.secrets/qwen)"
+```
+
+`Vault` is read-only on purpose: the harness consumes a secret, it never
+writes one. The value is never logged or printed; only its source is.
 
 ## What the numbers mean
 
@@ -174,8 +221,9 @@ The `rush` profile already earned its keep: `jobs_then_home` used to check only
 that the agent ended on `home`, which is where it starts, so doing nothing
 passed. The check now requires the phone to have actually entered `jobs`.
 
-No real-model baseline exists yet: no API key is configured on the development
-machine. That is the next measurement.
+No real-model baseline exists yet: the self-hosted server has not been run
+against the ten tasks, only probed with a single prompt. That is the next
+measurement.
 
 ---
 
@@ -184,7 +232,7 @@ machine. That is the next measurement.
 | Milestone | Scope | Status |
 |---|---|---|
 | 0.1 harness | loop, tool schema, fake phone, eval set, fault injection | done |
-| 0.2 model baseline | first real-model run, provider token accounting | next |
+| 0.2 model baseline | self-hosted Qwen on the eval set, token accounting | next |
 | 0.3 native transcripts | provider tool-call history instead of re-sent text | planned |
 | 1.0 container phone | redroid in Docker behind the `BasePhone` base | planned |
 | 1.1 device bridge | uiautomator2 / adb implementation of the same base | planned |

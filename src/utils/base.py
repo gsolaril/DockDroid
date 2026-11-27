@@ -16,7 +16,7 @@ _FOLDER_UTILS = Path(__file__).resolve().parent
 _FOLDER_ROOT = _FOLDER_UTILS.parent.parent
 
 
-#▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+#▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
 class Config(NamedTuple):
     """
     Every path and setting the package reads, resolved once at import.
@@ -30,7 +30,9 @@ class Config(NamedTuple):
     - PROFILE: whether timings are written, from `DOCKDROID_PROFILE`.
     - LOG_TO_FILE: whether the file sink is built at all.
     - LOG_LEVEL: the console level, from `DOCKDROID_LOG_LEVEL`.
-    - MODEL: the default model name, from `DOCKDROID_MODEL`.
+    - MODEL: the default hosted model name, from `DOCKDROID_MODEL`.
+    - QWEN_BASE_URL: the self-hosted root, from `DOCKDROID_QWEN_URL`.
+    - QWEN_MODEL: the served model name, from `DOCKDROID_QWEN_MODEL`.
     Outputs:
     - an immutable record, so no module can reassign a path at runtime.
     Intent:
@@ -46,6 +48,10 @@ class Config(NamedTuple):
     LOG_TO_FILE: bool = True
     LOG_LEVEL: str = os.getenv("DOCKDROID_LOG_LEVEL", "INFO").upper()
     MODEL: str = os.getenv("DOCKDROID_MODEL", "claude-sonnet-4-5")
+    QWEN_BASE_URL: str = os.getenv(
+        "DOCKDROID_QWEN_URL", "http://127.0.0.1:8000/v1"
+    )
+    QWEN_MODEL: str = os.getenv("DOCKDROID_QWEN_MODEL", "qwen3-27b")
 
     #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     def __repr__(self) -> str:

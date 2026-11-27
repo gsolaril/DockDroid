@@ -223,6 +223,8 @@ function is noise, a banner between `ToolError` and the next class is a signpost
   spacing rule deliberately writes `n = 3` in defaults and `key = value` in
   keyword arguments, which PEP 8 would flag. Do not re-enable them, and do not
   "fix" the spaces to satisfy a linter.
+- `ruff format` is never run here. It rewrites that spacing and reflows calls,
+  which at 0.17 means 28 of the 39 Python files. `ruff check` is the only mode.
 
 ### Comments
 
@@ -264,8 +266,18 @@ first commit rather than waiting for a formatting pass.
   methods, 30 cases counting the broken-mode subtests, all offline.
 - The suite is `unittest`, not `pytest`. Plain `unittest` is in the standard
   library: a parameterised case is a `subTest`, never a new dependency.
+- `python -m ruff check .` must report nothing. The dependency is pinned in
+  `requirements.txt` and the rule set lives in `pyproject.toml`, named
+  explicitly because 0.17 enables 407 rules when `select` is absent. Fix the
+  finding, or add the rule to `ignore` with a reason; never silence one inline.
 - `LLMBrain` has not been exercised on a machine without an API key: treat its
   first live run as a debugging session, not as a result.
+- `QwenBrain` is tested against a loopback server that speaks the same shape,
+  so the parsing is covered offline; the GPU, the model's real tool calling and
+  its latency are not. `scripts/probe_qwen.py` exists for that gap and stays
+  out of `tests/` so discovery never needs a socket.
+- The model key is resolved by `Secrets` (environment, then Vault KV v2). Never
+  hardcode one, never print one, and never commit a `.env`.
 - Do not add a dev dependency, a fixture or a test framework for a one-off check.
 
 ## Never commit
