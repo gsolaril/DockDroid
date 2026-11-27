@@ -1,22 +1,22 @@
-"""One scored episode: the run, the verdict, and the screen it ended on."""
+"""One task recorded: the request, its result, the verdict and the screen it ended on."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .episode import Episode
-from .task import Task
+from .task_request import TaskRequest
+from .task_result import TaskResult
 
 
 @dataclass
 #▄▄▄▄▄▄▄▄▄▄▄
-class Result:
+class TaskRecord:
     """
-    A task, the run that attempted it, and the check's verdict.
+    A task request, the result of attempting it, and the check's verdict.
 
     Inputs:
-    - task: the definition whose check produced the verdict.
-    - episode: the run, with every step in it.
+    - request: the definition whose check produced the verdict.
+    - result: the `TaskResult` of the attempt, with every step in it.
     - passed: what the check said, read from the phone and not the brain.
     - final_screen: where the phone was when the loop stopped.
     Outputs:
@@ -25,8 +25,8 @@ class Result:
     - keep the verdict next to the evidence, so a failure can be read later.
     """
 
-    task: Task
-    episode: Episode
+    request: TaskRequest
+    result: TaskResult
     passed: bool
     final_screen: str
 
@@ -43,4 +43,4 @@ class Result:
           first-class field and not a line in a log.
         """
 
-        return (self.episode.claimed_done) and (not self.passed)
+        return (self.result.claimed_done) and (not self.passed)

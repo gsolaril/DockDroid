@@ -5,10 +5,10 @@ The brains: plan coverage, and proof that each broken mode breaks one thing.
 import unittest
 
 from src.brains import BROKEN_MODES, BrokenBrain, ScriptedBrain
-from src.models import Task
+from src.models import TaskRequest
 from src.tasks import PLANS, Tasks
 
-BY_GOAL: dict[str, Task] = {t.goal: t for t in Tasks.ALL}
+BY_GOAL: dict[str, TaskRequest] = {t.goal: t for t in Tasks.ALL}
 
 
 #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
@@ -113,7 +113,7 @@ class TestsBrokenBrains(unittest.TestCase):
 #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
 class TestsScriptedBrain(unittest.TestCase):
     """
-    The oracle replays its plan, then closes the episode.
+    The oracle replays its plan, then closes the run.
     """
 
     #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄

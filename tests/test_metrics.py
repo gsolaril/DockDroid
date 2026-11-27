@@ -87,7 +87,7 @@ class TestsTheStopwatch(MetricsCase):
 #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
 class TestsARunIsProfiled(MetricsCase):
     """
-    One scored episode records every operation, on the step and in the table.
+            One scored run records every operation, on the step and in the table.
     """
 
     #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
@@ -106,30 +106,30 @@ class TestsARunIsProfiled(MetricsCase):
     #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     def test_each_step_carries_its_own_breakdown(self) -> None:
         """
-        `Episode.micros` is the sum of what its steps measured.
+        `TaskResult.micros` is the sum of what its steps measured.
         """
 
         result = Scorer.run_task(
             Tasks.by_id("apply_job"), lambda: ScriptedBrain(PLANS)
         )
-        ep = result.episode
-        self.assertTrue(all(step.micros for step in ep.steps))
+        task_result = result.result
+        self.assertTrue(all(step.micros for step in task_result.steps))
         self.assertEqual(
-            ep.micros["decide"],
-            sum(step.micros.get("decide", 0) for step in ep.steps),
+            task_result.micros["decide"],
+            sum(step.micros.get("decide", 0) for step in task_result.steps),
         )
-        self.assertGreater(ep.duration_us, 0)
+        self.assertGreater(task_result.duration_us, 0)
 
     #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     def test_the_rows_of_one_run_share_its_run_id(self) -> None:
         """
-        Querying by `run_id` returns that episode and nothing else.
+        Querying by `run_id` returns that run and nothing else.
         """
 
         result = Scorer.run_task(
             Tasks.by_id("open_jobs"), lambda: ScriptedBrain(PLANS)
         )
-        rows = Metrics.rows(result.episode.run_id)
+        rows = Metrics.rows(result.result.run_id)
         self.assertGreater(len(rows), 0)
         self.assertEqual({row[0] for row in rows}, {"open_jobs"})
 

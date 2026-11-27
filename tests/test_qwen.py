@@ -1,5 +1,5 @@
 """
-The self-hosted brain: tool calls, text JSON, and a real episode end to end.
+The self-hosted brain: tool calls, text JSON, and a real run end to end.
 
 Everything runs against a loopback server that speaks the OpenAI shape, so the
 suite stays offline and still exercises the path a GPU would take.
@@ -270,7 +270,7 @@ class TestsReadingTheReply(unittest.TestCase):
 #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
 class TestsDrivingTheLoop(unittest.TestCase):
     """
-    The brain is a plug-in: a fake server can score a real episode.
+    The brain is a plug-in: a fake server can score a real run.
     """
 
     #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
@@ -285,13 +285,15 @@ class TestsDrivingTheLoop(unittest.TestCase):
         phone = FakePhone()
         task = Tasks.by_id("open_jobs")
 
-        ep = Harness.run_episode(phone, task, brain, max_steps = task.max_steps)
+        task_result = Harness.run_task(
+            phone, task, brain, max_steps = task.max_steps
+        )
 
         self.assertTrue(task.check(phone))
-        self.assertTrue(ep.claimed_done)
-        self.assertEqual(ep.steps[-1].action["tool"], "done")
-        self.assertEqual(ep.prompt_tokens, 100 * len(ep.steps))
-        self.assertEqual(ep.errors, 0)
+        self.assertTrue(task_result.claimed_done)
+        self.assertEqual(task_result.steps[-1].action["tool"], "done")
+        self.assertEqual(task_result.prompt_tokens, 100 * len(task_result.steps))
+        self.assertEqual(task_result.errors, 0)
 
 
 if __name__ == "__main__":

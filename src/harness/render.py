@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from ..models.episode import Step
+from ..models.task_result import Step
 
 
 #▄▄▄▄▄▄▄▄▄▄▄
@@ -76,7 +76,7 @@ class Render:
         Render the steps already taken as one block of text.
 
         Inputs:
-        - steps: every step of the current episode, in order.
+        - steps: every step of the current run, in order.
         Outputs:
         - one line per step, or a placeholder when nothing has happened yet.
         """

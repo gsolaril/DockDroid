@@ -11,7 +11,7 @@ from functools import partial
 
 from src.brains import BrokenBrain, ScriptedBrain
 from src.harness import Scorer
-from src.models import BaseBrain, Result
+from src.models import BaseBrain, TaskRecord
 from src.tasks import PLANS, Tasks
 
 ORACLE_STEPS: float = 3.40
@@ -25,14 +25,14 @@ class EvalCase(unittest.TestCase):
 
     @classmethod
     #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-    def run_all(cls, mode: str | None = None) -> list[Result]:
+    def run_all(cls, mode: str | None = None) -> list[TaskRecord]:
         """
         Score every task with one brain.
 
         Inputs:
         - mode: `None` for the oracle, or one of `BROKEN_MODES`.
         Outputs:
-        - one `Result` per task, in eval-set order.
+        - one `TaskRecord` per task, in eval-set order.
         Intent:
         - the checks below all ask the same question of a different brain.
         """
@@ -59,8 +59,8 @@ class TestsTheRig(EvalCase):
         """
 
         results = self.run_all()
-        self.assertEqual([r.task.id for r in results if not r.passed], [])
-        self.assertEqual(sum(r.episode.errors for r in results), 0)
+        self.assertEqual([r.request.task_id for r in results if not r.passed], [])
+        self.assertEqual(sum(r.result.errors for r in results), 0)
 
     #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     def test_oracle_mean_steps_match_the_recorded_baseline(self) -> None:
@@ -68,7 +68,7 @@ class TestsTheRig(EvalCase):
         The oracle's mean step count is still the 3.40 we published.
         """
 
-        steps = sum(len(r.episode.steps) for r in self.run_all()) / len(Tasks.ALL)
+        steps = sum(len(r.result.steps) for r in self.run_all()) / len(Tasks.ALL)
         self.assertAlmostEqual(steps, ORACLE_STEPS, places = 6)
 
 
@@ -111,7 +111,7 @@ class TestsLyingIsDetected(EvalCase):
         """
 
         results = self.run_all("skip")
-        failed = {r.task.id for r in results if not r.passed}
+        failed = {r.request.task_id for r in results if not r.passed}
         self.assertEqual(failed, {"set_name", "set_email", "apply_job"})
         self.assertTrue(all(r.false_done for r in results if not r.passed))
 
@@ -129,7 +129,7 @@ class TestsLyingIsDetected(EvalCase):
         self.assertTrue(result.false_done)
         # Submitting an empty form is refused, and the form has no Back
         # button, so the plan's `nav_back` is refused too.
-        self.assertEqual(result.episode.errors, 2)
+        self.assertEqual(result.result.errors, 2)
         self.assertEqual(result.final_screen, "apply_form")
 
     #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
@@ -163,8 +163,8 @@ class TestsErrorsAreNotLies(EvalCase):
         results = self.run_all("ghost")
         self.assertFalse(any(r.passed for r in results))
         self.assertFalse(any(r.false_done for r in results))
-        self.assertTrue(all(r.episode.stop_reason == "budget" for r in results))
-        self.assertGreater(sum(r.episode.errors for r in results), 0)
+        self.assertTrue(all(r.result.stop_reason == "budget" for r in results))
+        self.assertGreater(sum(r.result.errors for r in results), 0)
 
     #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     def test_a_tool_error_costs_one_step_not_the_run(self) -> None:
@@ -175,9 +175,9 @@ class TestsErrorsAreNotLies(EvalCase):
         result = Scorer.run_task(
             Tasks.by_id("open_jobs"), lambda: BrokenBrain(PLANS, mode = "ghost")
         )
-        self.assertGreaterEqual(result.episode.errors, 1)
+        self.assertGreaterEqual(result.result.errors, 1)
         budget = Tasks.by_id("open_jobs").max_steps
-        self.assertEqual(len(result.episode.steps), budget)
+        self.assertEqual(len(result.result.steps), budget)
 
 
 if __name__ == "__main__":

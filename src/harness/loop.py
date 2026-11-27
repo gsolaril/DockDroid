@@ -26,7 +26,7 @@ import json
 import time
 from uuid import uuid4
 
-from ..models import BaseBrain, BasePhone, Episode, Step, Task
+from ..models import BaseBrain, BasePhone, Step, TaskRequest, TaskResult
 from ..phone.base import ToolError
 from ..utils import Log, Metrics
 from .render import Render
@@ -39,7 +39,7 @@ class Harness:
     The program that owns the loop: validate, execute, record, repeat.
 
     Outputs:
-    - `run_episode()`: the record of one task attempt, timings included.
+    - `run_task()`: the record of one task attempt, timings included.
     Intent:
     - read this class once and "agent" stops being a mystery: a for-loop, a
       budget, a validator, a recording device, and a stop condition.
@@ -47,23 +47,23 @@ class Harness:
 
     @classmethod
     #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-    def run_episode(
+    def run_task(
         cls,
         phone: BasePhone,
-        task: Task,
+        task: TaskRequest,
         brain: BaseBrain,
         max_steps: int = 15,
-    ) -> Episode:
+    ) -> TaskResult:
         """
         Run one task to a stop condition and return the record.
 
         Inputs:
         - phone: anything derived from `BasePhone`; reset before use.
-        - task: the goal and the step budget.
+        - request: the goal and the step budget.
         - brain: anything derived from `BaseBrain`.
         - max_steps: the budget override, used when the brain does not stop.
         Outputs:
-        - the episode, with every step, token count and timing in it.
+        - the `TaskResult`, with every step, token count and timing in it.
         Intent:
         - the three rules in the module docstring are the whole method.
         """
@@ -71,15 +71,17 @@ class Harness:
         # Started before the phone is touched, so wall clock and the sum of the
         # spans describe the same interval.
         t0 = time.perf_counter()
-        ep = Episode(task_id = task.id, goal = task.goal, run_id = uuid4().hex)
-        with Metrics.span("reset", task_id = task.id, run_id = ep.run_id):
+        task_result = TaskResult(
+            task_id = task.task_id, goal = task.goal, run_id = uuid4().hex
+        )
+        with Metrics.span("reset", task_id = task.task_id, run_id = task_result.run_id):
             phone.reset()
 
-        with Metrics.span("observe", task_id = task.id, run_id = ep.run_id):
+        with Metrics.span("observe", task_id = task.task_id, run_id = task_result.run_id):
             obs = phone.observe()
 
         Log.debug(
-            f"episode {task.id} | goal: {task.goal} | budget {max_steps} steps"
+            f"run {task.task_id} | goal: {task.goal} | budget {max_steps} steps"
         )
 
         for n in range(1, max_steps + 1):
@@ -88,27 +90,27 @@ class Harness:
 
             with Metrics.span(
                 "render",
-                task_id = task.id,
+                task_id = task.task_id,
                 step = n,
-                run_id = ep.run_id,
+                run_id = task_result.run_id,
                 bucket = micros,
             ):
                 observation = Render.observation(obs)
                 context = (
-                    SYSTEM + task.goal + observation + Render.history(ep.steps)
+                    SYSTEM + task.goal + observation + Render.history(task_result.steps)
                 )
 
             with Metrics.span(
                 "decide",
-                task_id = task.id,
+                task_id = task.task_id,
                 step = n,
-                run_id = ep.run_id,
+                run_id = task_result.run_id,
                 bucket = micros,
             ):
                 action, usage = brain.decide(
                     goal = task.goal,
                     observation = observation,
-                    history = ep.steps,
+                    history = task_result.steps,
                     tools = TOOLS,
                 )
 
@@ -117,9 +119,9 @@ class Harness:
 
             with Metrics.span(
                 "render",
-                task_id = task.id,
+                task_id = task.task_id,
                 step = n,
-                run_id = ep.run_id,
+                run_id = task_result.run_id,
                 bucket = micros,
             ):
                 prompt_estimate = Render.tokens(context)
@@ -132,30 +134,30 @@ class Harness:
 
             # Stop condition: the model says it is finished.
             if action["tool"] == "done":
-                ep.claimed_done = True
-                ep.summary = str(action.get("summary", ""))
-                ep.stop_reason = "done"
-                ep.steps.append(
+                task_result.claimed_done = True
+                task_result.summary = str(action.get("summary", ""))
+                task_result.stop_reason = "done"
+                task_result.steps.append(
                     Step(
                         n = n,
                         screen = obs["screen"],
                         action = action,
-                        result = "episode ended",
+                        result = "run ended",
                         prompt_tokens = prompt_tokens,
                         completion_tokens = completion_tokens,
                         micros = micros,
                     )
                 )
-                Log.debug(f"step {n} | {obs['screen']} | done -> {ep.summary!r}")
+                Log.debug(f"step {n} | {obs['screen']} | done -> {task_result.summary!r}")
                 break
 
             # Execute, but never believe the outcome without looking.
             error = None
             with Metrics.span(
                 "perform",
-                task_id = task.id,
+                task_id = task.task_id,
                 step = n,
-                run_id = ep.run_id,
+                run_id = task_result.run_id,
                 bucket = micros,
             ):
                 try:
@@ -168,14 +170,14 @@ class Harness:
             # The screen is the truth, not the model's report.
             with Metrics.span(
                 "observe",
-                task_id = task.id,
+                task_id = task.task_id,
                 step = n,
-                run_id = ep.run_id,
+                run_id = task_result.run_id,
                 bucket = micros,
             ):
                 obs = phone.observe()
 
-            ep.steps.append(
+            task_result.steps.append(
                 Step(
                     n = n,
                     screen = obs["screen"],
@@ -190,11 +192,11 @@ class Harness:
             outcome = f"ERROR: {error}" if error else result
             Log.debug(f"step {n} | {obs['screen']} | {action} -> {outcome}")
 
-        ep.duration_s = time.perf_counter() - t0
-        ep.duration_us = int(ep.duration_s * 1_000_000)
+        task_result.duration_s = time.perf_counter() - t0
+        task_result.duration_us = int(task_result.duration_s * 1_000_000)
         Log.debug(
-            f"episode {task.id} finished: {len(ep.steps)} steps, "
-            f"{ep.duration_s:.3f}s"
+            f"run {task.task_id} finished: {len(task_result.steps)} steps, "
+            f"{task_result.duration_s:.3f}s"
         )
 
-        return ep
+        return task_result

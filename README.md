@@ -53,7 +53,7 @@ package, a `tests/` folder beside it, and `log/` for the file sink.
 ```
 src/
   main.py                 the CLI (`python -m src`)
-  models/                 Task, Step, Episode, Result, BasePhone/BaseBrain
+  models/                 TaskRequest, Step, TaskResult, TaskRecord, BasePhone/BaseBrain
   phone/                  base.py (contract + ToolError), fake.py (state machine)
   harness/                tools.py (schema), render.py (observation), loop.py,
                           scorer.py

@@ -1,6 +1,6 @@
 """The record of one run: the steps, and what they cost.
 
-If it is not in here, it did not happen. That rule is why an episode is a data
+If it is not in here, it did not happen. That rule is why a run is a data
 structure and not a pile of print statements.
 """
 
@@ -17,7 +17,7 @@ class Step:
     One action taken, and what the phone said afterwards.
 
     Inputs:
-    - n: the step number inside the episode.
+    - n: the step number inside the run.
     - screen: the screen the action was chosen on.
     - action: the raw action the brain emitted, or None if it emitted none.
     - result: the status string the phone returned.
@@ -43,7 +43,7 @@ class Step:
 
 @dataclass
 #▄▄▄▄▄▄▄▄▄▄▄▄
-class Episode:
+class TaskResult:
     """
     One run of one task: the steps it took and how it ended.
 

@@ -127,9 +127,9 @@ class Metrics:
         Inputs:
         - name: the operation timed, e.g. `decide` or `perform`.
         - micros: how long it took, in microseconds.
-        - task_id: the task running, or empty outside an episode.
-        - step: the step it belongs to, 0 for episode-level spans.
-        - run_id: the episode identifier, so one run's rows can be grouped.
+        - task_id: the task running, or empty outside a run.
+        - step: the step it belongs to, 0 for run-level spans.
+        - run_id: the run identifier, so its rows can be grouped.
         Intent:
         - every measurement takes the same road: log first, table second.
         """
@@ -157,7 +157,7 @@ class Metrics:
         Read the timeseries back, oldest first.
 
         Inputs:
-        - run_id: restrict to one episode, or None for every row ever stored.
+        - run_id: restrict to one run, or None for every row ever stored.
         Outputs:
         - one tuple per row: task id, step, operation, microseconds.
         Intent:

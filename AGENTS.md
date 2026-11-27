@@ -41,7 +41,7 @@ and hoped for.
 | What the model is told, and what verbs it has | `src/harness/tools.py` |
 | What the model is shown, and how much | `src/harness/render.py`, `src/harness/loop.py` |
 | What the model may do to a phone, and what refusal looks like | `src/phone/base.py` |
-| Task definitions and reference traces | `src/tasks/` |
+| Task request definitions and reference traces | `src/tasks/` |
 | How a run is judged | `src/harness/scorer.py` |
 | How to write and format code here | this file, §Code conventions |
 | Why the project exists | `README.md` |
@@ -93,12 +93,12 @@ half a type — write `dict[str, Any]` when the keys are strings.
 
 ```python
 # WRONG
-def run_episode(phone, task, brain, max_steps = 15) -> Episode: ...
+def run_task(phone, task, brain, max_steps = 15) -> TaskResult: ...
 
 # RIGHT
-def run_episode(
-    phone: BasePhone, task: Task, brain: BaseBrain, max_steps: int = 15
-) -> Episode: ...
+def run_task(
+    phone: BasePhone, task: TaskRequest, brain: BaseBrain, max_steps: int = 15
+) -> TaskResult: ...
 ```
 
 When a parameter is a capability, do not duck-type it at the call site and do
@@ -110,7 +110,7 @@ ceremony here — it is what makes a missing method fail at construction instead
 of three steps into a run.
 
 A lambda is the one function that cannot carry annotations. Keep one short and
-inline, as a table entry that reads like data (`Task.check`); anything with a
+inline, as a table entry that reads like data (`TaskRequest.check`); anything with a
 body becomes a method with a signature.
 
 ### Functions belong to classes
@@ -166,7 +166,7 @@ prose, and do not leave a docstring that only repeats the class name.
     One action taken, and what the phone said afterwards.
 
     Inputs:
-    - n: the step number inside the episode.
+    - n: the step number inside the run.
     - screen: the screen the action was taken on.
     Outputs:
     - result: the status string the phone returned.

@@ -18,9 +18,9 @@ log/*
 *.log
 .runs/
 
-# Private working notes: local only, never published.
-COURSE.md
-NOTES.md
+# Private study and working notes: local only, never published.
+# COURSE.md, NOTES.md and the study guides all live in here.
+docs/
 
 # Telemetry timeseries (created at runtime)
 db/

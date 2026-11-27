@@ -12,12 +12,12 @@ if TYPE_CHECKING:
 
 @dataclass(frozen = True)
 #▄▄▄▄▄▄▄▄▄
-class Task:
+class TaskRequest:
     """
     One goal, one check, one step budget.
 
     Inputs:
-    - id: the short name the CLI and the report use.
+    - task_id: the short name the CLI and the report use.
     - goal: the sentence a user would say, handed to the brain verbatim.
     - check: a predicate over the fake phone's own state, written without the
       plan.
@@ -29,7 +29,7 @@ class Task:
       scoreable at all.
     """
 
-    id: str
+    task_id: str
     goal: str
     check: Callable[[FakePhone], bool]
     max_steps: int = 15

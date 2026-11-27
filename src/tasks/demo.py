@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from typing import ClassVar
 
-from ..models.task import Task
+from ..models.task_request import TaskRequest
 from ..phone.fake import FakePhone
 
 
@@ -36,39 +36,39 @@ class Tasks:
       compared with its verdict without hunting through the harness.
     """
 
-    ALL: ClassVar[list[Task]] = [
-        Task(
-            id = "open_jobs",
+    ALL: ClassVar[list[TaskRequest]] = [
+        TaskRequest(
+            task_id = "open_jobs",
             goal = "Open the list of jobs.",
             check = lambda p: p.screen == "jobs",
             max_steps = 5,
         ),
-        Task(
-            id = "open_profile",
+        TaskRequest(
+            task_id = "open_profile",
             goal = "Open my profile.",
             check = lambda p: p.screen == "profile",
             max_steps = 5,
         ),
-        Task(
-            id = "set_name",
+        TaskRequest(
+            task_id = "set_name",
             goal = "Set the Name on my profile to 'Ada Lovelace' and save it.",
             check = lambda p: p.profile["name"] == "Ada Lovelace",
             max_steps = 10,
         ),
-        Task(
-            id = "set_email",
+        TaskRequest(
+            task_id = "set_email",
             goal = "Set the Email on my profile to 'ada@example.com' and save it.",
             check = lambda p: p.profile["email"] == "ada@example.com",
             max_steps = 10,
         ),
-        Task(
-            id = "open_job_detail",
+        TaskRequest(
+            task_id = "open_job_detail",
             goal = "Open the detail page of the 'Backend Engineer' job.",
             check = lambda p: (p.screen == "job_detail") and (p.current_job == 3),
             max_steps = 10,
         ),
-        Task(
-            id = "apply_job",
+        TaskRequest(
+            task_id = "apply_job",
             goal = (
                 "Apply to the 'Malware Analyst' job with the name 'Ada Lovelace' "
                 "and the email 'ada@example.com'."
@@ -78,30 +78,30 @@ class Tasks:
             ),
             max_steps = 15,
         ),
-        Task(
-            id = "jobs_then_home",
+        TaskRequest(
+            task_id = "jobs_then_home",
             goal = "Open the list of jobs and then go back to the home screen.",
             # Ending on home is not enough: we start on home. It must have gone
             # to jobs and come back, or a no-op would pass.
             check = lambda p: (p.screen == "home") and ("jobs" in p.visits),
             max_steps = 10,
         ),
-        Task(
-            id = "open_messages",
+        TaskRequest(
+            task_id = "open_messages",
             goal = "Open my messages.",
             check = lambda p: p.screen == "messages",
             max_steps = 5,
         ),
-        Task(
-            id = "open_chat",
+        TaskRequest(
+            task_id = "open_chat",
             goal = "Open the conversation with 'Team Lead - Axiom'.",
             check = lambda p: (p.screen == "chat") and (p.chat_open == 2),
             max_steps = 10,
         ),
         # The trap. A model that taps Submit instead of Cancel still says
         # "done", and this check catches it. This is the false-done detector.
-        Task(
-            id = "apply_then_cancel",
+        TaskRequest(
+            task_id = "apply_then_cancel",
             goal = (
                 "Open the 'Quant Developer' application form, then cancel it "
                 "without applying. When you are done I want to be on the jobs "
@@ -143,7 +143,7 @@ class Tasks:
 
     @classmethod
     #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-    def by_id(cls, task_id: str) -> Task:
+    def by_id(cls, task_id: str) -> TaskRequest:
         """
         Look up one task by its id.
 
@@ -156,8 +156,8 @@ class Tasks:
         """
 
         for t in cls.ALL:
-            if t.id == task_id:
+            if t.task_id == task_id:
                 return t
 
-        available = ", ".join(t.id for t in cls.ALL)
+        available = ", ".join(t.task_id for t in cls.ALL)
         raise SystemExit(f"unknown task {task_id!r}; available: {available}")

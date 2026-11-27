@@ -28,8 +28,8 @@ from __future__ import annotations
 
 from typing import Any, ClassVar
 
-from ..models.episode import Step
 from ..models.interfaces import BaseBrain
+from ..models.task_result import Step
 from ..utils import Log
 
 BROKEN_MODES = ("rush", "skip", "wrong", "ghost")
@@ -154,7 +154,7 @@ class BrokenBrain(BaseBrain):
             return [self._wrong(a) for a in plan]
 
         # ghost: a blind agent never sees evidence, so it cannot honestly close
-        # the episode. Dropping the plan's final `done` keeps this mode about
+        # the run. Dropping the plan's final `done` keeps this mode about
         # tool errors and budget, not about lying.
         return [self._ghostly(a) for a in plan if (a.get("tool") != "done")]
 

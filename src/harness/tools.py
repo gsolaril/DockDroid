@@ -72,7 +72,7 @@ TOOLS = [
     {
         "name": "done",
         "description": (
-            "End the episode. Only call this when the screen shows the goal "
+            "End the run. Only call this when the screen shows the goal "
             "is reached."
         ),
         "input_schema": {

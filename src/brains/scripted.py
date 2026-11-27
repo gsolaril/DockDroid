@@ -13,8 +13,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from ..models.episode import Step
 from ..models.interfaces import BaseBrain
+from ..models.task_result import Step
 from ..utils import Log
 
 

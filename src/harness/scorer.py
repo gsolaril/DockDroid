@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from ..models import BaseBrain, Result, Task
+from ..models import BaseBrain, TaskRecord, TaskRequest
 from ..phone.fake import FakePhone
 from ..tasks import Tasks
 from ..utils import Log
@@ -39,16 +39,16 @@ class Scorer:
     #▄▄▄▄▄▄▄▄▄▄▄▄
     def run_task(
         cls,
-        task: Task,
+        task: TaskRequest,
         brain_factory: Callable[[], BaseBrain],
         verbose: bool = False,
         max_steps: int | None = None,
-    ) -> Result:
+    ) -> TaskRecord:
         """
         Run one task on a fresh phone and score it.
 
         Inputs:
-        - task: the definition whose check decides pass or fail.
+        - request: the definition whose check decides pass or fail.
         - brain_factory: a zero-argument callable returning a brain, so every
           task starts from a clean brain too.
         - verbose: print the transcript as well as returning the result.
@@ -62,11 +62,11 @@ class Scorer:
         phone = FakePhone()
         brain = brain_factory()
         budget = max_steps or task.max_steps
-        ep = Harness.run_episode(phone, task, brain, max_steps = budget)
+        task_result = Harness.run_task(phone, task, brain, max_steps = budget)
         passed = bool(task.check(phone))
-        result = Result(
-            task = task,
-            episode = ep,
+        result = TaskRecord(
+            request = task,
+            result = task_result,
             passed = passed,
             final_screen = phone.screen,
         )
@@ -77,7 +77,7 @@ class Scorer:
 
     @classmethod
     #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-    def print_transcript(cls, result: Result) -> None:
+    def print_transcript(cls, result: TaskRecord) -> None:
         """
         Print one run, step by step, with its verdict.
 
@@ -88,12 +88,12 @@ class Scorer:
           know why.
         """
 
-        ep = result.episode
-        print(f"\n=== {ep.task_id} ===")
-        print(f"GOAL: {ep.goal}")
+        task_result = result.result
+        print(f"\n=== {task_result.task_id} ===")
+        print(f"GOAL: {task_result.goal}")
 
         keys = ("element", "text", "key")
-        for s in ep.steps:
+        for s in task_result.steps:
             action = s.action.get("tool") if s.action else "?"
             detail = ", ".join(
                 f"{k}={v!r}" for k, v in (s.action or {}).items() if k in keys
@@ -102,12 +102,16 @@ class Scorer:
             print(f"  {s.n:>2}. [{s.screen}] {action}({detail}) -> {outcome}")
 
         verdict = "PASS" if result.passed else "FAIL"
-        claim = "claimed done" if ep.claimed_done else f"stopped: {ep.stop_reason}"
+        claim = (
+            "claimed done"
+            if task_result.claimed_done
+            else f"stopped: {task_result.stop_reason}"
+        )
         print(f"  => {verdict} ({claim}), final screen: {result.final_screen}")
 
     @classmethod
     #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-    def summarise(cls, results: list[Result]) -> str:
+    def summarise(cls, results: list[TaskRecord]) -> str:
         """
         Reduce a suite to the one line that matters.
 
@@ -122,8 +126,8 @@ class Scorer:
         n = len(results)
         passed = sum(r.passed for r in results)
         false_done = sum(r.false_done for r in results)
-        errors = sum(r.episode.errors for r in results)
-        steps = sum(len(r.episode.steps) for r in results) / n
+        errors = sum(r.result.errors for r in results)
+        steps = sum(len(r.result.steps) for r in results) / n
 
         return (
             f"success {passed}/{n} | false-done {false_done} | "
@@ -132,7 +136,7 @@ class Scorer:
 
     @classmethod
     #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-    def report(cls, results: list[Result]) -> None:
+    def report(cls, results: list[TaskRecord]) -> None:
         """
         Print the per-task table and the suite totals.
 
@@ -142,7 +146,7 @@ class Scorer:
         - the table is the evidence; the totals below it are the headline.
         """
 
-        w = max(len(r.task.id) for r in results) + 2
+        w = max(len(r.request.task_id) for r in results) + 2
 
         print()
         header = f"{'task':<{w}}{'result':<12}{'steps':>6}"
@@ -151,7 +155,6 @@ class Scorer:
         print("-" * (w + 41))
 
         for r in results:
-            ep = r.episode
             if r.passed:
                 verdict = "PASS"
             elif r.false_done:
@@ -159,8 +162,10 @@ class Scorer:
             else:
                 verdict = "FAIL"
             print(
-                f"{r.task.id:<{w}}{verdict:<12}{len(ep.steps):>6}{ep.tool_calls:>7}"
-                f"{ep.errors:>8}{ep.prompt_tokens + ep.completion_tokens:>8}"
+                f"{r.request.task_id:<{w}}{verdict:<12}"
+                f"{len(r.result.steps):>6}{r.result.tool_calls:>7}"
+                f"{r.result.errors:>8}"
+                f"{r.result.prompt_tokens + r.result.completion_tokens:>8}"
             )
 
         print("-" * (w + 41))
@@ -168,12 +173,12 @@ class Scorer:
         n = len(results)
         passed = sum(r.passed for r in results)
         false_done = sum(r.false_done for r in results)
-        steps = sum(len(r.episode.steps) for r in results) / n
+        steps = sum(len(r.result.steps) for r in results) / n
         totals = [
-            r.episode.prompt_tokens + r.episode.completion_tokens for r in results
+            r.result.prompt_tokens + r.result.completion_tokens for r in results
         ]
         tokens = sum(totals) / n
-        claimed = sum(r.episode.claimed_done for r in results)
+        claimed = sum(r.result.claimed_done for r in results)
 
         print(f"success rate     {passed}/{n}  =  {passed / n:.0%}")
         print(f"claimed done     {claimed}/{n}")
@@ -185,12 +190,12 @@ class Scorer:
         # "slow" becomes a name and a number.
         ops: dict[str, int] = {}
         for r in results:
-            for name, micros in r.episode.micros.items():
+            for name, micros in r.result.micros.items():
                 ops[name] = ops.get(name, 0) + micros
         spend = "  ".join(
             f"{name} {micros / n:.0f}" for name, micros in sorted(ops.items())
         )
-        wall = sum(r.episode.duration_us for r in results) / n
+        wall = sum(r.result.duration_us for r in results) / n
         print(f"mean micros      {spend}   (per task)")
         print(f"mean wall clock  {wall / 1000:.1f} ms per task")
         print()
@@ -201,10 +206,10 @@ class Scorer:
     def run_suite(
         cls,
         brain_factory: Callable[[], BaseBrain],
-        tasks: list[Task] | None = None,
+        tasks: list[TaskRequest] | None = None,
         verbose: bool = False,
         max_steps: int | None = None,
-    ) -> list[Result]:
+    ) -> list[TaskRecord]:
         """
         Run every task on one brain, print the report, return the results.
 
