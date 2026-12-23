@@ -1,122 +1,166 @@
-"""A real model, with tool calling. Same interface as the other two brains.
-
-Status: NOT yet exercised on a machine without an API key. Treat the first live
-run as a debugging session, not as a result.
-
-Design note: this sends a fresh, self-contained message each step instead of
-replaying the provider's native tool-call transcript. That is a deliberate
-simplification: proper conversation state and memory are a later module, and
-the cost is visible, because every reply reports its own token usage. We will
-measure exactly how much.
-"""
-
+#▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
 from __future__ import annotations
 
-from typing import Any
-
-from ..harness.render import Render
-from ..harness.tools import SYSTEM
-from ..models.interfaces import BaseBrain
-from ..models.task_result import Step
-from ..utils import Log
-
-
-#▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-class LLMBrain(BaseBrain):
+import asyncio, json
+from typing import Any, ClassVar
+from aiohttp import ClientSession
+from aiohttp import ClientTimeout
+from aiohttp import ClientResponse
+from anthropic import AsyncAnthropic as Client
+from anthropic.types import Message
+from ..models.internal import *
+from ..models.external import *
+#▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+#███████████████████████████████████████████████████████████████████████████████████
+#▄▄▄▄▄▄▄▄▄▄▄
+@dataclass#█▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+class Anthropic(BaseBrain):
     """
-    The same one-decision interface, answered by a hosted model.
-
+    The same one-decision interface, answered by an Anthropic-API-compatible model.
     Inputs:
-    - model: the provider's model name.
-    - api_key: an explicit key, or None to use the provider's environment.
-    Outputs:
-    - `decide()`: one tool call, plus the usage the provider reported.
-    Intent:
-    - the only brain that costs money, so it sits behind the same base
-      as the free ones and can be swapped without touching the loop.
+    - skills: `list[Skill]` = Skills that harness exposes for brain to interact with interface.
+    - model: `str` = The provider's model name.
+    Attributes:
+    - client: `Client` = The Anthropic Client instance that wraps API endpoints.
     """
+    model: str = field(init = True)
+    client: Client = field(init = True)
 
-    #▄▄▄▄▄▄▄▄▄▄▄▄
-    def __init__(
-        self, model: str = "claude-sonnet-4-5", api_key: str | None = None
-    ) -> None:
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    def __init__(self, skills: list[Skill], model: str,
+            api_key: str = None, max_tokens: int = 512,
+            timeout: int = 60):
         """
-        Remember which model to call and with which key.
-
+        The same one-decision interface, answered by an Anthropic-API-compatible model.
         Inputs:
-        - model: the provider's model name.
-        - api_key: an explicit key, or None to read the environment.
+        - skills: `list[Skill]` = Skills that harness exposes for brain to interact with interface.
+        - model: `str` = The provider's model name.
+        - api_key: `str` = The API key of our Anthropic-compatible subscription.
+        - max_tokens: `int`: The limit for the context window, in tokens.
+        - timeout: `int`: The request timeout in seconds.
         """
-
         self.model = model
-        self.api_key = api_key
+        self.client = Client(api_key = api_key)
+        self.max_tokens = max_tokens
+        self.timeout = timeout
+        super().__init__(skills = skills)
 
-    #▄▄▄▄▄▄▄▄▄▄
-    def decide(
-        self,
-        goal: str,
-        observation: str,
-        history: list[Step],
-        tools: list[dict[str, Any]],
-    ) -> tuple[dict[str, Any], dict[str, int]]:
-        """
-        Ask the model for one tool call.
+        self.schema = list()
+        for skill in self.skills:
+            self.schema.append({
+                "name": skill.name, "description": skill.description,
+                "input_schema": {"type": skill.input_type.__name__,
+                    "properties": skill.properties,
+                    "required": skill.required}})
 
-        Inputs:
-        - goal: the task text, sent unchanged.
-        - observation: the rendered current screen.
-        - history: the steps already taken, rendered as text.
-        - tools: the tool schema, forwarded as the provider's tool list.
-        Outputs:
-        - the chosen action, and the provider's token usage.
-        - `{"tool": "__invalid__"}` when the reply carried no tool call, which
-          the loop records as a refusal rather than a success.
-        """
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    async def decide(self, prompt_ctx: str, prompt_act: str,
+                state: State, history: list[Step]) -> Action:
 
-        # Imported here so the oracle brain needs no provider dependency.
-        import anthropic
+        prompt = self._prompt_current(state, prompt_act, history)
+        message = {"role": "user", "content": prompt}
+        resp: Message = await self.client.messages.create(model = self.model,
+              system = prompt_ctx, tools = self.schema, messages = [message],
+              tool_choice = {"type": "any"}, max_tokens = self.max_tokens,
+              timeout = self.timeout)
 
-        if self.api_key:
-            client = anthropic.Anthropic(api_key = self.api_key)
-        else:
-            client = anthropic.Anthropic()
-
-        user = (
-            f"GOAL: {goal}\n\n"
-            f"HISTORY (already done, do not repeat):\n{Render.history(history)}\n\n"
-            f"CURRENT SCREEN:\n{observation}\n\n"
-            "Choose the single next action."
-        )
-        schema: list[dict[str, Any]] = [
-            {
-                "name": t["name"],
-                "description": t["description"],
-                "input_schema": t["input_schema"],
-            }
-            for t in tools
-        ]
-        resp = client.messages.create(
-            model = self.model,
-            max_tokens = 512,
-            system = SYSTEM,
-            tools = schema,
-            tool_choice = {"type": "any"},
-            messages = [{"role": "user", "content": user}],
-        )
-
-        action: dict[str, Any] = {"tool": "__invalid__"}
+        response = None
         for block in resp.content:
-            if getattr(block, "type", None) == "tool_use":
-                action = {"tool": block.name, **block.input}
-                break
+            if (block.type != "tool_use"): continue
+            response = {"skill": block.name, **block.input,
+                "tokens_ctx": resp.usage.input_tokens,
+                "tokens_act": resp.usage.output_tokens}
+            break
 
-        usage: dict[str, int] = {
-            "prompt_tokens": resp.usage.input_tokens,
-            "completion_tokens": resp.usage.output_tokens,
-        }
-        Log.debug(
-            f"[llm] {action} "
-            f"({usage['prompt_tokens']} + {usage['completion_tokens']} tokens)"
-        )
+        assert response is not None, "No skill found in Anthropic response."
+        return Action.from_response(response, self.skills)
+#▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+#███████████████████████████████████████████████████████████████████████████████████
+#▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+class OpenAI(BaseBrain):
+    """
+    Brain linking to an LLM server that's compatible with OpenAI API V1. Can be
+    cloud-hosted or self-hosted, as long as it's reachable.
+    Inputs:
+    - skills: `list[Skill]` = Skills that harness exposes for brain to interact with interface.
+    - url: `str` = The API URL, ending in "`/v1`".
+    - model: the name the server was started with.
+    """
+    url: str = field(init = True)
+    model: str = field(init = True)
 
-        return action, usage
+    ENDPOINTS: ClassVar[dict[str, str]] = dict(
+        chat = "chat/completions"
+    )
+
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    def __init__(self, skills: list[Skill], url: str, model: str,
+        api_key: str = None, max_tokens: int = 512, timeout: int = 60):
+        """
+        The same one-decision interface, answered by an OpenAI-API-compatible model.
+        Inputs:
+        - skills: `list[Skill]` = Skills that harness exposes for brain to interact with interface.
+        - url: `str` = The provider's URL. Has to end in "`/v1`"
+        - model: `str` = The provider's model name.
+        - api_key: `str` = The API key of our OpenAI-compatible subscription.
+        - max_tokens: `int`: The limit for the context window, in tokens.
+        - timeout: `int`: The request timeout in seconds.
+        """
+        self.url, self.model = url.rstrip("/"), model
+        self.session_args = {"timeout": ClientTimeout(timeout)}
+        self.session_args["headers"] = {"Content-Type": "application/json"}
+        if api_key: self.session_args["headers"]["Authorization"] = f"Bearer {api_key}"
+        self.max_tokens = max_tokens
+        super().__init__(skills = skills)
+        self.client: ClientSession = None
+        
+        self.schema = list()
+        for skill in self.skills:
+            self.schema.append({"type": "function", "function": {
+                "name": skill.name, "description": skill.description,
+                "parameters": {"type": skill.input_type.__name__,
+                    "properties": skill.properties,
+                    "required": skill.required}}})
+                
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    async def decide(self, prompt_ctx: str, prompt_act: str,
+                state: State, history: list[Step]) -> Action:
+
+        if self.client is None or self.client.closed:
+            url = self.url + self.ENDPOINTS["chat"]
+            self.client = ClientSession(url, **self.session_args)
+        prompt = self._prompt_current(state, prompt_act, history)
+        messages = {"model": self.model, "tools": self.schema,
+            "max_tokens": self.max_tokens, "temperature": 0,
+            "tool_choice": "auto", "content": [
+                {"role": "system", "content": prompt_ctx},
+                {"role": "user", "content": prompt}]}
+        try:
+            response: ClientResponse = None
+            async with self.client.post(json = messages) as response:
+                try: payload: dict = await response.json()["choices"][0]["message"]
+                except Exception as EXC: pass
+        except Exception as EXC:
+            self.client.close()
+
+        functions = payload.get("tool_calls", list())
+        if functions:
+            parsed: str = functions[0]["function"]
+            if not isinstance(parsed): parsed = json.loads(parsed)
+            parsed = {"skill": parsed["name"], "args": parsed["args"],
+                    "tokens_ctx": parsed[""], "tokens_act": parsed[""]}
+        else:
+            body = str.strip(payload["content"])
+            if "```" in body:
+                parts = body.split("```")
+                assert (len(parts) >= 2)
+                body = parts[1].removeprefix("json")
+
+            start, end = body.find("{"), body.rfind("}")
+            assert (start != -1) and (start < end)
+            parsed: dict = json.loads(body[start : end + 1])
+            assert isinstance(response, dict) and ("tool" in parsed)
+            parsed = {"skill": parsed["name"], "args": parsed["args"],
+                    "tokens_ctx": parsed[""], "tokens_act": parsed[""]}
+
+        return Action.from_response(parsed, self.skills)
