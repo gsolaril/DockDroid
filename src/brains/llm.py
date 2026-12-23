@@ -1,7 +1,7 @@
 #▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
 from __future__ import annotations
 
-import asyncio, json
+import asyncio, json, time
 from typing import Any, ClassVar
 from aiohttp import ClientSession
 from aiohttp import ClientTimeout
@@ -59,20 +59,25 @@ class Anthropic(BaseBrain):
 
         prompt = self._prompt_current(state, prompt_act, history)
         message = {"role": "user", "content": prompt}
+        start = time.perf_counter_ns()
         resp: Message = await self.client.messages.create(model = self.model,
               system = prompt_ctx, tools = self.schema, messages = [message],
               tool_choice = {"type": "any"}, max_tokens = self.max_tokens,
               timeout = self.timeout)
+        delay_req = (time.perf_counter_ns() - start) // 1000
 
         response = None
+        start = time.perf_counter_ns()
         for block in resp.content:
             if (block.type != "tool_use"): continue
             response = {"skill": block.name, **block.input,
                 "tokens_ctx": resp.usage.input_tokens,
                 "tokens_act": resp.usage.output_tokens}
             break
+        delay_prs = (time.perf_counter_ns() - start) // 1000
 
         assert response is not None, "No skill found in Anthropic response."
+        response["delays"] = {"request": delay_req, "parse": delay_prs}
         return Action.from_response(response, self.skills)
 #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
 #███████████████████████████████████████████████████████████████████████████████████
@@ -129,6 +134,8 @@ class OpenAI(BaseBrain):
         if self.client is None or self.client.closed:
             url = self.url + self.ENDPOINTS["chat"]
             self.client = ClientSession(url, **self.session_args)
+
+        start = time.perf_counter_ns()
         prompt = self._prompt_current(state, prompt_act, history)
         messages = {"model": self.model, "tools": self.schema,
             "max_tokens": self.max_tokens, "temperature": 0,
@@ -143,10 +150,14 @@ class OpenAI(BaseBrain):
         except Exception as EXC:
             self.client.close()
 
+        delay_req = (time.perf_counter_ns() - start) // 1000
+
+        start = time.perf_counter_ns()
         functions = payload.get("tool_calls", list())
         if functions:
             parsed: str = functions[0]["function"]
             if not isinstance(parsed): parsed = json.loads(parsed)
+            # TODO: verify with real API responses...
             parsed = {"skill": parsed["name"], "args": parsed["args"],
                     "tokens_ctx": parsed[""], "tokens_act": parsed[""]}
         else:
@@ -160,7 +171,11 @@ class OpenAI(BaseBrain):
             assert (start != -1) and (start < end)
             parsed: dict = json.loads(body[start : end + 1])
             assert isinstance(response, dict) and ("tool" in parsed)
+            # TODO: verify with real API responses...
             parsed = {"skill": parsed["name"], "args": parsed["args"],
                     "tokens_ctx": parsed[""], "tokens_act": parsed[""]}
 
+        delay_prs = (time.perf_counter_ns() - start) // 1000
+
+        parsed["delays"] = {"request": delay_req, "parse": delay_prs}
         return Action.from_response(parsed, self.skills)

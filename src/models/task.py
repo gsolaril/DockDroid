@@ -8,9 +8,8 @@ from typing import TYPE_CHECKING, Any
 from contextlib import contextmanager
 from pandas import Timestamp
 from numpy import base_repr
-from models.internal import Step, Record
-from models.internal import Skill, DONE, RESET
-from models.external import BaseBrain, BaseInterface
+from models.internal import *
+from models.external import *
 #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
 #███████████████████████████████████████████████████████████████████████████████████
 #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
@@ -97,9 +96,9 @@ class Task(Record):
                     state = await interface.reset()
                     started = True
                 try:
-                    action = await brain.decide(state, self.prompt, self.history)
-                    response = await interface.perform(action)
-                    state = await interface.observe(); break
+                    action: Action = await brain.decide(state, self.prompt, self.history)
+                    response: Response = await interface.perform(action)
+                    state: State = await interface.observe(); break
                 except Exception as EXC: print(EXC)
 
             done = (action.skill == DONE) and self.check(interface)

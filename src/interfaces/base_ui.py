@@ -1,7 +1,7 @@
 #▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
 from __future__ import annotations
 
-import asyncio, json
+import asyncio, json, time
 from uuid import uuid4
 from typing import Any
 from enum import IntEnum
@@ -67,7 +67,7 @@ class FakeUI(BaseUI):
     }
     #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     class View(IntEnum):
-        HOME, JOBS, APPLY, APPLIED, PROFILE = range(6)
+        HOME, JOBS, APPLY, APPLIED, PROFILE = range(5)
 
     #▄▄▄▄▄▄▄▄▄▄▄
     @dataclass#█▄▄▄▄▄▄▄▄▄▄▄▄
@@ -111,6 +111,7 @@ class FakeUI(BaseUI):
     @property#█▄▄▄▄▄
     def render(self):
         elements = list[BaseUI.Element]()
+        start = time.perf_counter_ns()
         if (self.view == FakeUI.View.HOME): elements = [
             BaseUI.Label("home_title", "JobBoard"),
             BaseUI.Button("nav_jobs", "Jobs"),
@@ -145,11 +146,16 @@ class FakeUI(BaseUI):
 
         if (self.view != FakeUI.View.HOME):
             elements.append(BaseUI.Button("back", "Back"))
-        return elements
+
+        delay = (time.perf_counter_ns() - start) // 1000
+        return elements, delay
 
     #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     async def observe(self):
-        return self.State(self.view, self.toast, self.render)
+        render, delay = self.render
+        state = FakeUI.State(self.view, self.toast, render)
+        state.delays["render"] = delay
+        return state
 #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
 #███████████████████████████████████████████████████████████████████████████████████
 
@@ -178,27 +184,40 @@ class FakeUI(BaseUI):
     async def perform(self, action: Action) -> Response:
 
         self.toast = "" 
+        delays = dict[str, int]()
         args = action.args.copy()
         funcs: dict[Callable] = {
             "tap": (self._tap, "button"),
             "type": (self._press, "key"),
             "press": (self._type, "field")}
-        func, role = funcs.get(action.skill)
+        func, role = funcs.get(action.skill.name)
 
         id = args.pop("id")
+        response: FakeUI.Response = None
         if (role == "press") and (id in FakeUI.KEYS):
-            element = FakeUI.KEYS[id]
+            element: FakeUI.Element = FakeUI.KEYS[id]
         else:
-            for element in self.render:
+            render, delay_rdr = self.render
+            delays["render"] = delay_rdr
+            start = time.perf_counter_ns()
+            for element in render:
+                # TODO: nested look in containers
                 if (element.id == id): break
-            else: return FakeUI.Response(
+            else: response = FakeUI.Response(
                 False, self.view, self.view, id,
                 self.ERROR_INVALID_ID.format("ID", id, "element"))
-            if (element.role != role): return FakeUI.Response(
+            if (element.role != role): response = FakeUI.Response(
                 False, self.view, self.view, id,
                 self.ERROR_INVALID_ID.format("ID", id, role))
-        
-        await func(element, **args)
+            delay = (time.perf_counter_ns() - start) / 1000
+            delays["find_id"] = delay
+
+        start = time.perf_counter_ns()
+        response = await func(element, **args)
+        delay = (time.perf_counter_ns() - start) / 1000
+        delays[action.skill.name] = delay
+        response.delays.update(delays)
+        return response
 
     #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     async def _tap(self, element: FakeUI.Element):
@@ -230,6 +249,7 @@ class FakeUI(BaseUI):
         else: response = FakeUI.Response(
             False, self.view, self.view, element.id,
             self.ERROR_INVALID_ID.format("ID", element.id, "button"))
+
         return response
 
     #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
