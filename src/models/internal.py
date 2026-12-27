@@ -1,4 +1,5 @@
 #▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+# This is: "`src/models/internal.py`"
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
@@ -57,7 +58,18 @@ class Skill(BaseModel):
     name: str
     description: str
     input_type: str
-    properties: dict[str, Any]
+    properties: dict[str, dict]
+    schema: dict[str, Any] = Field(default_factory = dict, init = False)
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    def model_post_init(self, __context: Any):
+        schema, required = dict[str, dict](), list()
+        for name, property in self.properties.items():
+            schema[name] = property.copy()
+            if schema[name].pop("required", False):
+                required.append(name)
+        schema = {"type": self.input_type,
+          "properties": schema, "required": required}
+        object.__setattr__(self, "schema", schema)
 #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
 DONE = Skill(name = "done",
     description = "Task finished, no more steps", input_type = "object",

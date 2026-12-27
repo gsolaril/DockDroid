@@ -27,3 +27,4 @@ db/
 
 # Scratch probes and one-off experiments: local only, never published.
 scratch/
+auth.ini

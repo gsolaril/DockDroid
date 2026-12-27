@@ -1,4 +1,5 @@
 #▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+# This is: "`tests/test_models_internal.py`"
 from __future__ import annotations
 
 from pandas import Timestamp
@@ -96,10 +97,16 @@ class TestSkill(TestCase):
         self.assertEqual(DONE.name, "done")
         self.assertEqual(DONE.input_type, "object")
         self.assertIn("summary", DONE.properties)
+        self.assertTrue(DONE.properties["summary"]["required"])
+        self.assertEqual(DONE.schema["required"], ["summary"])
+        self.assertNotIn("required", DONE.schema["properties"]["summary"])
 
         self.assertEqual(RESET.name, "reset")
         self.assertEqual(RESET.input_type, "object")
         self.assertIn("reason", RESET.properties)
+        self.assertTrue(RESET.properties["reason"]["required"])
+        self.assertEqual(RESET.schema["required"], ["reason"])
+        self.assertNotIn("required", RESET.schema["properties"]["reason"])
 
         with self.assertRaises(MODEL_ERRORS):
             DONE.name = "other" # type: ignore[misc]
