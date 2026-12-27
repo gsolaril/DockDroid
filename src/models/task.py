@@ -17,30 +17,27 @@ class Task(Record):
     """
     Base object for requesting and tracking a task.
     Inputs:
-    - alias: `int` = Some short name, readable to understand what the task is about.
-    - brain: `str` = String which will locate the brain in charge of deciding on the task. Can be its name, or a regex.
-    - inter: `str` = String which will locate the interface where the task will be done. Can be its name, or a regex.
-    - prompt: `str` = Instructions and purposes in natural language for the brain to read. 
+    - alias: `str` = Some short name, readable to understand what the task is about.
+    - sysprompt: `str` = System prompt; agent-level initial instructions given to the `Brain`, with global context and rules.
+    - usrprompt: `str` = User prompt; task-level sequential instructions given to the `Brain`, with current details and goals.
     - check: `f(Interface) => bool` = This function will read the interface and decide whether the task has been successfully finished.
-    - retries: `int` = How many times we'll try doing this task before being seen as failure.
+    - retries: `int` = How many times we'll try executing a step of this task before we consider the step (and the task) as failed.
     Attributes:
-    - tf: `Timestamp` = Timestamp when object is closed.
-    - steps: `List[Step]` = Every step, in the order it happened.
+    - tt: `Timestamp` = Timestamp since when the task has effectively been started.
+    - tf: `Timestamp` = Timestamp when the task was closed for whatever reason.
+    - history: `List[Step]` = Every step, in the order it happened.
     - summary: `str` = What the brain returned after closing the task.
-    - success: `bool` = `True` when the brain stopped, `False` when the loop became interrupted.
+    - success: `bool` = `True` when the brain stopped, `False` when the loop became interrupted, `None` when undefined/pending.
     - duration: `int` = How many microseconds the whole task took.
     """
     alias: str = field(repr = True)
-    brain: str = field(repr = True)
-    inter: str = field(repr = True)
-    prompt: str = field(repr = True)
-    retries: int = field(repr = False, default = 15)
+    sysprompt: str = field(repr = True)
+    usrprompt: str = field(repr = True)
     check: Callable[[BaseInterface], bool] = field(repr = False)
-    history: list[Step] = field(init = False, default_factory = list)
-    summary: str = field(init = False, default = "")
-    success: bool = field(init = False, default = None)
-    tf: Timestamp = field(init = False, default = None)
-    duration: int = field(init = False, default = None)
+    retries: int = field(repr = False, default = 15)
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    def __post_init__(self):
+        self.history = list[Step]()
     #▄▄▄▄▄▄▄▄▄▄
     @property#█▄▄▄▄▄▄▄▄▄▄▄
     def calls(self) -> int:
@@ -55,12 +52,12 @@ class Task(Record):
     @property#█▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     def tokens_ctx(self) -> int:
         """ Get total context tokens."""
-        return sum(step.action.tokens_ctx for step in self.history)
+        return sum(step.action.tokens_in for step in self.history)
     #▄▄▄▄▄▄▄▄▄▄
     @property#█▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     def tokens_act(self) -> int:
         """ Get total action tokens."""
-        return sum(step.action.tokens_act for step in self.history)
+        return sum(step.action.tokens_out for step in self.history)
     #▄▄▄▄▄▄▄▄▄▄
     @property#█▄▄▄▄▄▄▄▄▄▄▄
     def delay(self) -> int:
@@ -75,7 +72,6 @@ class Task(Record):
         """ Add a step to the task's history."""
         self.history.append(step)
         self.report()
-
     #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     async def run(self, brain: BaseBrain, interface: BaseInterface):
         """
@@ -84,157 +80,34 @@ class Task(Record):
         - brain: `Brain` = The object that will process state and make decisions. (e.g.: LLM model)
         - interface: `Interface` = The object where the decisions will take place. (e.g.: REST API)
         """
-        
-        start = time.perf_counter_ns()
-        n, done, started = 0, False, False
+        n_step = 0
+        self.tt = Timestamp.now("UTC")
+        source = await interface.reset()
+        while self.success is None:
+            retries_left = self.retries
+            while (retries_left := retries_left - 1 > 0):
+                step = Step(n_step := n_step + 1, source)
+                try: 
+                    step.action = await brain.decide(step.source,
+                        self.sysprompt, self.usrprompt, self.history)
+                    if (step.action.skill is DONE) and self.check(interface):
+                        self.success = True # Task really done, can stop now
+                    else:
+                        assert step.action.success
+                        step.response = await interface.perform(step.action)
+                        assert step.response.success
+                        step.result = await interface.observe()
+                        assert step.result.success
+                        source = step.result
+                        step.success = True
+                        
+                except Exception: step.success = False
+                if step.success is not None: self.record(step)
+                if step.success or self.success: break
+            else: self.success = False # Task failed
 
-        while not done:
-            retries = self.retries
-            delays = dict[str, int]()
-            while (retries := retries - 1 >= 0):
-                if not started: 
-                    state = await interface.reset()
-                    started = True
-                try:
-                    action: Action = await brain.decide(state, self.prompt, self.history)
-                    response: Response = await interface.perform(action)
-                    state: State = await interface.observe(); break
-                except Exception as EXC: print(EXC)
-
-            done = (action.skill == DONE) and self.check(interface)
-            delays.update(action.delays, response.delays, state.delays)
-            self.record(Step(n := n + 1, state, action, response, delays))
-
-        self.duration = (time.perf_counter_ns() - start) // 1000
-
-        #task_result = TaskResult(
-        #    task_id = task.task_id, goal = task.goal, run_id = uuid4().hex
-        #)
-        #with Metrics.span("reset", task_id = task.task_id, run_id = task_result.run_id):
-        #    phone.reset()
-
-        #with Metrics.span("observe", task_id = task.task_id, run_id = task_result.run_id):
-        #    obs = phone.observe()
-
-        #Log.debug(
-        #    f"run {task.task_id} | goal: {task.goal} | budget {max_steps} steps"
-        #)
-
-        # for n in range(self.retries):
-            # The dict this step's measurements are collected into.
-            #micros: dict[str, int] = {}
-
-            #with Metrics.span(
-            #    "render",
-            #    task_id = task.task_id,
-            #    step = n,
-            #    run_id = task_result.run_id,
-            #    bucket = micros,
-            #):
-            #    observation = Render.observation(obs)
-            #    context = (
-            #        SYSTEM + task.goal + observation + Render.history(task_result.steps)
-            #    )
-
-            #with Metrics.span(
-            #    "decide",
-            #    task_id = task.task_id,
-            #    step = n,
-            #    run_id = task_result.run_id,
-            #    bucket = micros,
-            #):
-
-            #    action, usage = brain.decide(
-            #        goal = task.goal,
-            #        observation = observation,
-            #        history = task_result.steps,
-            #        tools = TOOLS,
-            #    )
-
-            #if (not isinstance(action, dict)) or ("tool" not in action):
-            #    action = {"tool": "__invalid__"}
-
-            #with Metrics.span(
-            #    "render",
-            #    task_id = task.task_id,
-            #    step = n,
-            #    run_id = task_result.run_id,
-            #    bucket = micros,
-            #):
-            #    prompt_estimate = Render.tokens(context)
-            #    completion_estimate = Render.tokens(json.dumps(action))
-
-            #prompt_tokens: int = usage.get("prompt_tokens") or prompt_estimate
-            #completion_tokens: int = (
-            #    usage.get("completion_tokens") or completion_estimate
-            #)
-
-            # Stop condition: the model says it is finished.
-            #if action["tool"] == "done":
-            #    task_result.claimed_done = True
-            #    task_result.summary = str(action.get("summary", ""))
-            #    task_result.stop_reason = "done"
-            #    task_result.steps.append(
-            #        Step(
-            #            n = n,
-            #            screen = obs["screen"],
-            #            action = action,
-            #            result = "run ended",
-            #            prompt_tokens = prompt_tokens,
-            #            completion_tokens = completion_tokens,
-            #            micros = micros,
-            #        )
-            #    )
-            #    Log.debug(f"step {n} | {obs['screen']} | done -> {task_result.summary!r}")
-            #    break
-
-            # Execute, but never believe the outcome without looking.
-            #error = None
-            #with Metrics.span(
-            #    "perform",
-            #    task_id = task.task_id,
-            #    step = n,
-            #    run_id = task_result.run_id,
-            #    bucket = micros,
-            #):
-            #    try:
-            #        result = phone.perform(action)
-            #    except ToolError as exc:
-            #        result, error = "", str(exc)
-            #        if (action["tool"] == "__invalid__"):
-            #            error = "the request was not a valid tool call"
-            
-            # The screen is the truth, not the model's report.
-            #with Metrics.span(
-            #    "observe",
-            #    task_id = task.task_id,
-            #    step = n,
-            #    run_id = task_result.run_id,
-            #    bucket = micros,
-            #):
-            #    obs = phone.observe()
-
-            #task_result.steps.append(
-            #    Step(
-            #        n = n,
-            #        screen = obs["screen"],
-            #        action = action,
-            #        result = result,
-            #        error = error,
-            #        prompt_tokens = prompt_tokens,
-            #        completion_tokens = completion_tokens,
-            #        micros = micros,
-            #    )
-            #)
-
-            #outcome = f"ERROR: {error}" if error else result
-            #Log.debug(f"step {n} | {obs['screen']} | {action} -> {outcome}")
-
-        #task_result.duration_s = time.perf_counter() - t0
-        #task_result.duration_us = int(task_result.duration_s * 1_000_000)
-        #Log.debug(
-        #    f"run {task.task_id} finished: {len(task_result.steps)} steps, "
-        #    f"{task_result.duration_s:.3f}s"
-        #)
-
-        #return task_result
+        self.tf = Timestamp.now("UTC")
+        delta = self.tf - self.tt
+        self.duration = int(delta.total_seconds() * 1e6)
+        self.summary = step.action.args.get("summary", None)
+        return self.success

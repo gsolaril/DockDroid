@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, ClassVar
 from dataclasses import dataclass, field
 from abc import ABC, abstractmethod
 from collections import OrderedDict
@@ -10,43 +10,56 @@ from collections import OrderedDict
 from models.internal import *
 #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
 #███████████████████████████████████████████████████████████████████████████████████
+#▄▄▄▄▄▄▄▄▄▄
+BASE_PROMPT = (
+"""
+### Objective
+
+{objective}
+
+### History
+
+Already done steps (don't repeat):
+{history}
+
+### Current state:
+
+{state}
+
+### Please choose the single next action.
+""")
 #▄▄▄▄▄▄▄▄▄▄▄
 @dataclass#█▄▄▄▄▄▄▄▄
 class BaseBrain(ABC):
     """
     Abstract template for `Brain` object.
     Inputs:
+    - id: `str` = Identifier for the brain instance.
     - skills: `list[Skill]` = Skills that harness exposes for brain to interact with interface.
     Attributes:
     - workload: `dict[str, str]` = Queue of task prompts to be sequentially requested to the brain.
-    - multitask: `bool` = Whether the main instruction can be changed during the run.
     """
+    id: str = field(init = True)
     skills: list[Skill] = field(init = True)
+    PROMPT: ClassVar[str] = BASE_PROMPT
     #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     def __post_init__(self):
         self.workload: OrderedDict[str, str] = OrderedDict()
-        self.multitask: bool = True if self.main else False
-    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-    def set_main(self, main: str):
-        """ Adjust the main prompt. Will only work if the brain multitasks."""
-        assert self.multitask, "Cannot set main instruction on a single-task brain."
-        self.main = main
-        return self.main
     #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-    @abstractmethod#█▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-    async def decide(self, prompt_ctx: str, prompt_act: str,
-              state: State, history: list[Step]) -> Action:
+    @abstractmethod#█▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    async def decide(self, state: State, sysprompt: str = None, usrprompt: str = None, history: list[Step] = None) -> Action:
         """
         Choose the single next action proposed to be executed. Any `Brain` class will have to implement this method.
         Also consider that each step is to be timed and recorded within a `delays` dict in the returned `Action` object.
         Inputs:
-        - prompt_ctx: `str` = The context prompt that the `Brain` receives initially; usually a description of the `Task`.
-        - prompt_act: `str` = The action prompt as the message corresponding to the most recent step in the `Task`.
-        - state: `State` = The current state last provided by the interface.
+        - state: `State` = The most recent state provided by the interface.
+        - sysprompt: `str` = System-level initial instructions from the ongoing `Task`. Should provide global context and rules.
+        - usrprompt: `str` = Agent-level sequential instructions from the ongoing `Task`. Should provide task details and goals.
         - history: `List[Step]` = The steps already taken.
         """
-    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-    def _prompt_steps(cls, steps: list[Step]) -> str:
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄
+    @classmethod#█▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    def _prompt_steps(cls, steps: list[Step] = None) -> str:
         """
         Render each one of the steps already taken as one block of text.
         Inputs:
@@ -55,31 +68,37 @@ class BaseBrain(ABC):
         if not steps: return "Nothing done yet."
         else: return str.join("\n", [step.prompt for step in steps])
 
-    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-    def _prompt_current(cls, state: State, prompt: str, history: list[Step]) -> str:
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄
+    @classmethod#█▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    def _prompt_current(cls, state: State, prompt: str = None, history: list[Step] = None) -> str:
         """
         Render the current scenario as one block of text.
         - state: `State` = The current state provided by the interface.
         - prompt: `str` = The most recent message to be sent as per current task.
         - history: `List[Step]` = The steps already taken.
         """
-        return (f"GOAL: {prompt}"
-            f"\n\nHISTORY (already done, don't repeat):\n{cls._prompt_steps(history)}"
-            f"\n\nCURRENT SCREEN:\n{state.prompt}\n\nChoose the single next action.")
-    
-#▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+        if not prompt: prompt = "Use your best criteria and act at will."
+        return cls.PROMPT.format(objective = prompt, state = state.prompt,
+            history = cls._prompt_steps(history))
+#▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+#███████████████████████████████████████████████████████████████████████████████████
+#▄▄▄▄▄▄▄▄▄▄▄
+@dataclass#█▄▄▄▄▄▄▄▄▄▄▄▄
 class BaseInterface(ABC):
     """
     Abstract template for `Interface` object.
+    Inputs:
+    - id: `str` = Identifier for the brain instance.
     Attributes:
     - workload: `dict[str, Action]` = Queue of actions to be sequentially applied on the interface.
     """
-    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-    def __init__(self):
+    id: str = field(init = True)
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    def __post_init__(self):
         self.workload: OrderedDict[str, Action] = OrderedDict()
     #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-    @abstractmethod#█▄▄▄▄▄▄▄▄▄▄▄▄
-    async def reset(self) -> None:
+    @abstractmethod#█▄▄▄▄▄▄▄▄▄▄▄▄▄
+    async def reset(self) -> State:
         """Turn back interface directly into root state."""
     #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     @abstractmethod#█▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
@@ -112,8 +131,8 @@ class FakeScriptedBrain(BaseBrain):
         skills = [action.skill for action in plans.values()]
         super().__init__(skills = skills)
         self.plans = plans
-    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-    async def decide(self, prompt_ctx: str, prompt_act: str,
-              state: State, history: list[Step]) -> Action:
-        plan, n_step = self.plans[prompt_act], len(history)
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    async def decide(self, state: State, history: list[Step] = None) -> Action:
+        if not history: history = list()
+        plan, n_step = self.plans[state.prompt], len(history)
         return plan[n_step] if (n_step < len(plan)) else DONE

@@ -14,11 +14,6 @@ from ..models.internal import *
 #███████████████████████████████████████████████████████████████████████████████████
 #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
 class BaseUI(BaseInterface):
-    #▄▄▄▄▄▄▄▄▄▄▄▄▄
-    @classmethod#█▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-    def rid(cls, n: int = 8) -> str:
-        id = uuid4().__str__().upper()
-        return id.replace("-", "")[:n]
     #▄▄▄▄▄▄▄▄▄
     @dataclass
     class Element:
@@ -47,9 +42,9 @@ class BaseUI(BaseInterface):
     class Container(Element):
         def __init__(self, id: str, content: list[BaseUI.Element]):
             super().__init__(id, "container", content = content)
-    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-    def __init__(self, uri: str):
-        super().__init__() ; self.uri = uri
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    def __init__(self, id: str, uri: str):
+        super().__init__(id) ; self.uri = uri
 
     KEYS = {"back": Element("back", "key", "Back"),
             "home": Element("home", "key", "Home")}
@@ -58,13 +53,13 @@ class BaseUI(BaseInterface):
 #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
 class FakeUI(BaseUI):
     URL = "https://www.whatever.com"
-    DB = {
-        BaseUI.rid(): ("Quant Developer", "Axiom Capital", "[JD here]"),
-        BaseUI.rid(): ("Malware Analyst", "Northbridge Security", "[JD here]"),
-        BaseUI.rid(): ("Backend Engineer", "Helios Data", "[JD here]"),
-        BaseUI.rid(): ("Data Engineer", "Copperline", "[JD here]"),
-        BaseUI.rid(): ("Solutions Architect", "Vantage", "[JD here]"),
-    }
+    DB = dict(
+        QD1024 = ("Quant Developer", "Axiom Capital", "[JD here]"),
+        MA2011 = ("Malware Analyst", "Northbridge Security", "[JD here]"),
+        BE8765 = ("Backend Engineer", "Helios Data", "[JD here]"),
+        DE1596 = ("Data Engineer", "Copperline", "[JD here]"),
+        SA7491 = ("Solutions Architect", "Vantage", "[JD here]"),
+    )
     #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     class View(IntEnum):
         HOME, JOBS, APPLY, APPLIED, PROFILE = range(5)
@@ -87,15 +82,15 @@ class FakeUI(BaseUI):
         def prompt(self) -> str:
             elements = dict[str, dict]()
             payload = {"view": self.view.name.lower(),
-                "toast": self.toast, "elements": elements}
+              "toast": self.toast, "elements": elements}
             for element in self.elements:
                 elements[element.id] = element.__dict__
             return json.dumps(payload, indent = 4)
     
-    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-    def __init__(self, user: str, password: str):
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    def __init__(self, id: str, user: str, password: str):
         self.user, self.password = user, password
-        super().__init__(self.URL)
+        super().__init__(id = id, uri = self.URL)
     #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     async def reset(self):
         self.view = FakeUI.View.HOME
@@ -105,6 +100,7 @@ class FakeUI(BaseUI):
         self.last_job: str = None
         self.last_cv: str = None
         self.toast: str = ""
+        return await self.observe()
 #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
 #███████████████████████████████████████████████████████████████████████████████████
     #▄▄▄▄▄▄▄▄▄▄
