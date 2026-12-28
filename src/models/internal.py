@@ -136,6 +136,8 @@ class State(Interaction):
     make a decision on what to do next.
     """
     iid: str | None = None
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    def __repr__(self): raise NotImplementedError(f"Define for each State subclass")
 #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
 class Response(Interaction):
     """
@@ -145,6 +147,8 @@ class Response(Interaction):
     make a decision on what to do next.
     """
     iid: str | None = None
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    def __repr__(self): raise NotImplementedError(f"Define for each Response subclass")
 #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
 #███████████████████████████████████████████████████████████████████████████████████
 #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
@@ -174,11 +178,21 @@ class Step(Base):
     def delay(self) -> int:
         return sum(self.delays.values())
     #▄▄▄▄▄▄▄▄▄▄
+    @property#█▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    def as_table(self) -> str:
+        action = self.action.prompt if self.action else None
+        return f"""
+    * Step #{self.n}: \"{self.source!r} => {self.result!r}\"
+      Action: \"{action}\"
+      Response: \"{self.response!r}\"
+    """
+    #▄▄▄▄▄▄▄▄▄▄
     @property#█▄▄▄▄▄▄▄▄▄▄▄▄
     def prompt(self) -> str:
-        action = f"Action: \"{getattr(self.action, "prompt", None)}\""
-        result = f"Result: \"{getattr(self.response, "prompt", None)}\""
-        return f"{TAB}{self.n}) {action} ==> {result}"
+        action = self.action.prompt if self.action else None
+        action = f"Action: \"{action}\""
+        response = f"Response: \"{self.response!r}\""
+        return f" - {self.n}) {action} ==> {response}"
     #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     def __setattr__(self, name: str, value: Any) -> None:
         super().__setattr__(name, value)

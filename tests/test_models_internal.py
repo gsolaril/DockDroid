@@ -17,17 +17,17 @@ class ConcreteState(State):
     """Concrete implementation of State for testing."""
     view: str = "default_view"
     #▄▄▄▄▄▄▄▄▄▄
-    @property#█▄▄▄▄▄▄▄▄▄▄▄▄
-    def prompt(self) -> str:
-        return f"State({self.view})"
+    @property#█▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    def prompt(self) -> str: return f"State({self.view})"
+    def __repr__(self) -> str: return self.prompt
 #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
 class ConcreteResponse(Response):
     """Concrete implementation of Response for testing."""
     status: str = "ok"
     #▄▄▄▄▄▄▄▄▄▄
     @property#█▄▄▄▄▄▄▄▄▄▄▄▄
-    def prompt(self) -> str:
-        return f"Response({self.status})"
+    def prompt(self) -> str: return f"Response({self.status})"
+    def __repr__(self) -> str: return self.prompt
 #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
 class ConcreteAction(Action):
     """Concrete implementation of Action for testing."""
@@ -36,6 +36,7 @@ class ConcreteAction(Action):
     def prompt(self) -> str:
         skill_name = self.skill.name if self.skill else "None"
         return f"Action({skill_name}, {self.args})"
+    def __repr__(self) -> str: return self.prompt
 #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
 #███████████████████████████████████████████████████████████████████████████████████
 #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
@@ -211,7 +212,7 @@ class TestStep(TestCase):
         self.assertEqual(step.delays, {})
         self.assertEqual(step.delay, 0)
         self.assertEqual(step.prompt,
-            f"{TAB}1) Action: \"None\" ==> Result: \"None\"")
+            " - 1) Action: \"None\" ==> Response: \"None\"")
     #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     def test_step_delays_propagation_and_sum(self) -> None:
         src = ConcreteState(view = "s0")
@@ -236,7 +237,7 @@ class TestStep(TestCase):
         test_delays = {"decide": 100, "execute": 250, "observe": 50}
         self.assertEqual(step.delays, test_delays)
         self.assertEqual(step.delay, 400)
-        prompt = f"{TAB}2) Action: \"{action.prompt}\" ==> Result: \"{resp.prompt}\""
+        prompt = f" - 2) Action: \"{action.prompt}\" ==> Response: \"{resp.prompt}\""
         self.assertEqual(step.prompt, prompt)
     #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     def test_step_set_once_fields(self) -> None:
@@ -290,12 +291,12 @@ class TestStep(TestCase):
         step_a = Step(n = 1, source = ConcreteState())
         step_a.action = action
         self.assertEqual(step_a.prompt,
-            f"{TAB}1) Action: \"{action.prompt}\" ==> Result: \"None\"")
+            f" - 1) Action: \"{action.prompt}\" ==> Response: \"None\"")
 
         step_r = Step(n = 2, source = ConcreteState())
         step_r.response = resp
         self.assertEqual(step_r.prompt,
-            f"{TAB}2) Action: \"None\" ==> Result: \"{resp.prompt}\"")
+            f" - 2) Action: \"None\" ==> Response: \"{resp.prompt}\"")
 #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
 #███████████████████████████████████████████████████████████████████████████████████
 #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄

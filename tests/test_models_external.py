@@ -15,17 +15,17 @@ class ConcreteState(State):
     """Concrete implementation of State for testing."""
     view: str = "default_view"
     #▄▄▄▄▄▄▄▄▄▄
-    @property#█▄▄▄▄▄▄▄▄▄▄▄▄
-    def prompt(self) -> str:
-        return f"State({self.view})"
+    @property#█▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    def prompt(self) -> str: return f"State({self.view})"
+    def __repr__(self) -> str: return self.prompt
 #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
 class ConcreteResponse(Response):
     """Concrete implementation of Response for testing."""
     status: str = "ok"
     #▄▄▄▄▄▄▄▄▄▄
-    @property#█▄▄▄▄▄▄▄▄▄▄▄▄
-    def prompt(self) -> str:
-        return f"Response({self.status})"
+    @property#█▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    def prompt(self) -> str: return f"Response({self.status})"
+    def __repr__(self) -> str: return self.prompt
 #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
 class ConcreteAction(Action):
     """Concrete implementation of Action for testing."""
@@ -65,7 +65,7 @@ class TestBaseBrain(TestCase):
         step.response = ConcreteResponse(status = "ok")
 
         rendered = BaseBrain._prompt_steps([step])
-        expected = f"{TAB}1) Action: \"{step.action.prompt}\" ==> Result: \"{step.response.prompt}\""
+        expected = f" - 1) Action: \"{step.action.prompt}\" ==> Response: \"{step.response.prompt}\""
         self.assertEqual(rendered, expected)
     #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     def test_prompt_current_default_and_custom(self) -> None:

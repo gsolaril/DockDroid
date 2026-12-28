@@ -1,5 +1,8 @@
 #▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-import os, sys, json, subprocess
+# This is "`src/utils/base.py`"
+from __future__ import annotations
+
+import os, json, subprocess, numpy, time
 from getpass import getpass, getuser
 from configparser import ConfigParser
 from hvac import Client as VaultClient
@@ -14,40 +17,8 @@ _FOLDER_UTILS = Path(__file__).parent
 _FOLDER_ROOT = _FOLDER_UTILS.parent.parent
 _FOLDER_LOG = _FOLDER_ROOT / "logs"
 _FOLDER_SRC = _FOLDER_ROOT / "src"
-
-#▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-class Config(NamedTuple):
-    USER: str = getuser()
-    TEST: bool = False
-    SESSION_NAME: str = __name__
-    LOG_TO_FILE: bool = True
-    LOG_TO_LDB: bool = False
-    FOLDER_ROOT: Path = _FOLDER_ROOT
-    TIMEZONE: str = "UTC"
-    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-    def __repr__(self): return str.join("\n => ",
-        [f"{K}: {V}" for K, V in self._asdict().items()])
-
-#███████████████████████████████████████████████████████████████████████████████████████████
-#▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-
-_PATH_CONFIG = _FOLDER_ROOT / "config.json"
-try:
-    with open(_PATH_CONFIG, "r") as file:
-        Config = Config(**json.load(file))
-except Exception as EXC:
-    Config = Config()
-    verbose = f"Error reading \"{_PATH_CONFIG}\":"
-    verbose += f"\n => ({EXC.__class__.__name__}) {EXC}"
-    verbose += f"\n => Will use default config."
-    Log.error(verbose)
-
-if Config.LOG_TO_FILE:
-    sink = str(Config.FOLDER_ROOT) + "/logs/" + LokiClient.LOGFILE_FORMAT
-    Log.add(**LOG_ARGS, sink = sink, format = LokiClient.LOG_FORMAT["file"])
-    Log.info(f"Logging to file @ \"{Config.FOLDER_ROOT / "logs"}\"")
-
-TZ = Config.TIMEZONE
+now = time.time_ns() // 1000
+MASTER_ID = numpy.base_repr(now, base = 36).upper()
 
 #███████████████████████████████████████████████████████████████████████████████████████████
 #▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
@@ -117,7 +88,7 @@ class CredentialsV1(NamedTuple):
         return username, password, ip
         
 DEFAULT_HOST, _DEFAULT_PORT = "localhost", DOCKER["vault"]["ports"][0]
-_defs = {"username": Config.USER, "ip": f"{DEFAULT_HOST}:{_DEFAULT_PORT}"}
+_defs = {"username": getuser(), "ip": f"{DEFAULT_HOST}:{_DEFAULT_PORT}"}
 _credentials = CredentialsV1.from_kv(src = "Vault",
         data = AUTH.get("VAULT", {}), defs = _defs)
 
@@ -156,15 +127,13 @@ class Credentials(NamedTuple):
 #███████████████████████████████████████████████████████████████████████████████████████████
 #▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
 
-if Config.LOG_TO_LDB and ("grafana" in DOCKER):
+if ("grafana" in DOCKER):
     _creds = Credentials.get_for("loki")
     _creds.IP = f"{DEFAULT_HOST}:{DOCKER["grafana"]["ports"][-1]}"
     sink = LokiClient(url = LokiClient.URL_FORMAT.format(IP = _creds.IP),
-            timeout = 10, labels = {"application": Config.SESSION_NAME})
+          timeout = 10, labels = {"application": f"DockDroid-{MASTER_ID}"})
     Log.add(**LOG_ARGS, sink = sink, format = LokiClient.LOG_FORMAT["gui"])
     Log.info(f"Logging to Loki @ \"{_creds.IP}\"")
-
-Log.info(f"Master config:\n => {Config!r}")
 
 #███████████████████████████████████████████████████████████████████████████████████████████
 #▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀

@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from pandas import Timestamp
+from pandas import Timestamp, DataFrame
 from pydantic import Field
 from .internal import *
 from .external import *
+from src.utils import Log
 #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
 #███████████████████████████████████████████████████████████████████████████████████
 #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
@@ -39,6 +40,8 @@ class Task(Base):
     #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     class CheckError(Error, RuntimeError):
         def __init__(self): return super().__init__("Brain DONE, but interface state is not acceptable.")
+#▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+#███████████████████████████████████████████████████████████████████████████████████
 
     alias: str = Field(repr = True)
     sysprompt: str = Field(repr = True)
@@ -72,11 +75,45 @@ class Task(Base):
         if step.success is False:
             object.__setattr__(self, "errors", self.errors + 1)
         object.__setattr__(self, "delay", self.delay + step.delay)
-        self.report()
-    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-    def report(self):
-        """ Log the current state of the task, including the number of steps, errors, and tokens used."""
-        # raise NotImplementedError("TODO")
+        self.report(step)
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    def report(self, step: Step | None = None):
+        """ Log the current state of the step or task, depending on the stage."""
+        if step is not None:
+            if step.success:
+                Log.info(step.as_table)
+            else: Log.warning(step.as_table)
+        else:
+            if self.success:
+                Log.success(self.as_table)
+            else: Log.error(self.as_table)
+    #▄▄▄▄▄▄▄▄▄▄
+    @property#█▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    def as_table(self) -> str:
+        rows = dict[str, Any]()
+        for step in self.history: rows[step.id] = {"ts": step.ts,
+            "action": step.action.prompt if step.action else None,
+            "source": repr(step.source), "result": repr(step.result),
+            "response": repr(step.response),
+            "tokens_in": step.action.tokens_in if step.action else None,
+            "tokens_out": step.action.tokens_out if step.action else None,
+        }
+        tt = self.tt.isoformat(" ")[10 : 19] if self.tt else None
+        tf = self.tf.isoformat(" ")[10 : 19] if self.tf else None
+        df = DataFrame.from_dict(rows, orient = "index")
+        history_str = df.to_string() if not df.empty else "(empty)"
+        tokens_total = self.tokens_in + self.tokens_out
+        verb = "finished" if self.success else "failed"
+        title = f"Task #{self.id} {verb}:"
+        overline = "_" * len(title)
+        underline = "‾" * len(title)
+        return f"""{overline}\n{title}\n{underline}
+- Timeline: {self.ts.isoformat(" ")[: 19]} -> {tt} -> {tf}
+- Steps: {len(self.history)}, Calls: {self.calls}, Errors: {self.errors}
+- Tokens: {self.tokens_in} (in) + {self.tokens_out} (out) = {tokens_total}
+- History:\n{history_str}\n{underline}\n""".strip()
+#▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+#███████████████████████████████████████████████████████████████████████████████████
     #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     async def run(self, brain: BaseBrain, interface: BaseInterface):
         """
@@ -128,4 +165,5 @@ class Task(Base):
         if (step and step.action):
             args = step.action.args or dict()
             self.summary = args.get("summary")
+        self.report()
         return self.success
