@@ -113,11 +113,13 @@ class Action(Interaction):
     - args: `dict[str, Any]` = The arguments that the `Brain` provided for the skill.
     - tokens_in: `int` = Tokens that the brain model will consume due to input (our request).
     - tokens_out: `int` = Tokens that the brain model will consume due to output (its response).
+    - bid: `str` = The ID of the `Brain` that emitted this action.
     """
     skill: Skill | None = None
     args: dict[str, Any] | None = None
     tokens_in: int | None = None
     tokens_out: int | None = None
+    bid: str | None = None
     #▄▄▄▄▄▄▄▄▄▄
     @property#█▄▄▄▄▄▄▄▄▄▄▄▄
     def prompt(self) -> str:
@@ -133,6 +135,7 @@ class State(Interaction):
     this one. It must be given to the `Brain` as a necessary piece of information so that it can
     make a decision on what to do next.
     """
+    iid: str | None = None
 #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
 class Response(Interaction):
     """
@@ -141,6 +144,7 @@ class Response(Interaction):
     this one. It may be given to the `Brain` as an optional piece of information so that it can
     make a decision on what to do next.
     """
+    iid: str | None = None
 #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
 #███████████████████████████████████████████████████████████████████████████████████
 #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄

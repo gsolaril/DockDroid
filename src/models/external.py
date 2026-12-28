@@ -48,16 +48,9 @@ class BaseBrain(ABC):
     #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     class Error(Exception):
         """Base exception for all Brain decision failures."""
-    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-    class HTTPError(Error, RuntimeError):
-        """Provider returned an HTTP error status (>= 400)."""
-        #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-        def __init__(self, status: int, body: str = "") -> None:
-            self.status, self.body = status, body
-            super().__init__(f"HTTP {status}: {body}")
-    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-    class ConnectionError(Error, RuntimeError):
-        """Network failure or request timeout while contacting the provider."""
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    class ConnectionError(Error):
+        """ Model response for any kind of connectivity-related error"""
     #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     class EmptyResponse(Error, ValueError):
         """Model response contained no tool call or JSON action."""

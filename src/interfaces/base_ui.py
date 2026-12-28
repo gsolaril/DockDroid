@@ -160,7 +160,8 @@ class FakeUI(BaseUI):
     #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     async def observe(self):
         render, delay = self.render
-        state = FakeUI.State(view = self.view, toast = self.toast, elements = render)
+        state = FakeUI.State(iid = self.id, view = self.view,
+                    toast = self.toast, elements = render)
         state.success = True
         state.delays["render"] = delay
         return state
@@ -217,8 +218,8 @@ class FakeUI(BaseUI):
         skill_name = action.skill.name if action.skill else None
         if skill_name not in funcs:
             err = self.UnknownSkill(f"Unknown skill \"{skill_name}\" for FakeUI.")
-            resp = FakeUI.Response(source = self.view, target = self.view,
-                element_id = "", desc = str(err))
+            resp = FakeUI.Response(iid = self.id, source = self.view,
+                target = self.view, element_id = "", desc = str(err))
             resp.success, resp.error = False, err
             return resp
 
@@ -226,8 +227,8 @@ class FakeUI(BaseUI):
         id_key = "key" if role == "key" else "id"
         if id_key not in args:
             err = self.InvalidArguments(f"Missing required argument \"{id_key}\" for \"{skill_name}\".")
-            resp = FakeUI.Response(source = self.view, target = self.view,
-                element_id = "", desc = str(err))
+            resp = FakeUI.Response(iid = self.id, source = self.view,
+                target = self.view, element_id = "", desc = str(err))
             resp.success, resp.error = False, err
             return resp
 
@@ -242,14 +243,16 @@ class FakeUI(BaseUI):
             delays["find_id"] = (time.perf_counter_ns() - start) // 1000
             if element is None:
                 msg = self.ERROR_INVALID_ID.format("ID", id, "element")
-                resp = FakeUI.Response(source = self.view, target = self.view,
-                    element_id = id, desc = msg, delays = delays)
+                resp = FakeUI.Response(iid = self.id, source = self.view,
+                    target = self.view, element_id = id, delays = delays,
+                    desc = msg)
                 resp.success, resp.error = False, self.ElementNotFound(msg)
                 return resp
             if (element.role != role):
                 msg = self.ERROR_INVALID_ID.format("ID", id, role)
-                resp = FakeUI.Response(source = self.view, target = self.view,
-                    element_id = id, desc = msg, delays = delays)
+                resp = FakeUI.Response(iid = self.id, source = self.view,
+                    target = self.view, element_id = id, delays = delays,
+                    desc = msg)
                 resp.success, resp.error = False, self.InvalidRole(msg)
                 return resp
 
@@ -290,14 +293,14 @@ class FakeUI(BaseUI):
 
         if view is not None:
             transition = f"{self.view.name.lower()} ({element.id}) => {view.name.lower()}"
-            response = FakeUI.Response(source = self.view, target = view,
-              element_id = element.id, desc = transition)
+            response = FakeUI.Response(iid = self.id, source = self.view,
+                target = view, element_id = element.id, desc = transition)
             response.success = True
             self.view = view
         else:
             msg = self.ERROR_INVALID_ID.format("ID", element.id, "button")
-            response = FakeUI.Response(source = self.view, target = self.view,
-                element_id = element.id, desc = msg)
+            response = FakeUI.Response(iid = self.id, source = self.view,
+                  target = self.view, element_id = element.id, desc = msg)
             response.success, response.error = False, self.InvalidArguments(msg)
 
         return response
@@ -308,8 +311,8 @@ class FakeUI(BaseUI):
         if not (text := text.strip()):
             tag = f"entry for \"{element.id}\""
             msg = self.ERROR_INVALID_ID.format("Text", text, tag)
-            resp = FakeUI.Response(source = self.view, target = text,
-                element_id = element.id, desc = msg)
+            resp = FakeUI.Response(iid = self.id, source = self.view,
+                  target = text, element_id = element.id, desc = msg)
             resp.success, resp.error = False, self.InvalidArguments(msg)
             return resp
         if (self.view == FakeUI.View.PROFILE):
@@ -318,12 +321,12 @@ class FakeUI(BaseUI):
             if (element.id == "form_cv"): self.last_cv = text
         else:
             msg = self.ERROR_INVALID_ID.format("ID", element.id, "field")
-            resp = FakeUI.Response(source = self.view, target = text,
-                element_id = element.id, desc = msg)
+            resp = FakeUI.Response(id = self.id, source = self.view,
+                  target = text, element_id = element.id, desc = msg)
             resp.success, resp.error = False, self.ElementNotFound(msg)
             return resp
-        resp = FakeUI.Response(source = self.view,
-            target = text, element_id = element.id)
+        resp = FakeUI.Response(iid = self.id, source = self.view,
+                          target = text, element_id = element.id)
         resp.success = True
         return resp
 
