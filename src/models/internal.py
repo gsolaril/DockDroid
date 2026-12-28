@@ -118,6 +118,13 @@ class Action(Interaction):
     args: dict[str, Any] | None = None
     tokens_in: int | None = None
     tokens_out: int | None = None
+    #▄▄▄▄▄▄▄▄▄▄
+    @property#█▄▄▄▄▄▄▄▄▄▄▄▄
+    def prompt(self) -> str:
+        if self.skill is None: return "None"
+        args = self.args or {}
+        formatted = ", ".join(f"{k} = \"{v}\"" for k, v in args.items())
+        return f"{self.skill.name}({formatted})"
 #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
 class State(Interaction):
     """

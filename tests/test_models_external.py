@@ -152,12 +152,14 @@ class TestFakeScriptedBrain(IsolatedAsyncioTestCase):
         with self.assertRaises(KeyError):
             await brain.decide(state = ConcreteState(view = "unknown"))
     #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-    async def test_fake_action_prompt_json_indent_4(self) -> None:
+    async def test_fake_action_prompt_and_json_dump(self) -> None:
         state = ConcreteState(view = "done_state")
         brain = FakeScriptedBrain(id = self.ID, plans = {state.prompt: []})
         action = await brain.decide(state = state)
 
-        rendered = action.prompt
+        self.assertEqual(action.prompt, "done(summary = \"Plan finished.\")")
+
+        rendered = action.model_dump_json(indent = 4)
         parsed = json.loads(rendered)
 
         self.assertEqual(rendered, json.dumps(parsed, indent = 4))
@@ -168,5 +170,5 @@ class TestFakeScriptedBrain(IsolatedAsyncioTestCase):
         self.assertEqual(parsed["tokens_out"], 0)
 #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
 #███████████████████████████████████████████████████████████████████████████████████
-#▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-if __name__ == "__main__": main()
+#▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+if (__name__ == "__main__"): main()

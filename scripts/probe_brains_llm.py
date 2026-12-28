@@ -85,7 +85,7 @@ async def _run_case(label: str, brain: OpenAIBrain, state: State, sysprompt: str
     passed = (action.success is expect_success) and (expect_skill is None or got_skill == expect_skill)
     status = "PASS" if passed else "FAIL"
     err = None if action.error is None else f"[{type(action.error).__name__}] {action.error}"
-    print(f"Result: {status} | success={action.success} | skill={got_skill} | args={action.args}")
+    print(f"Result: {status} | success={action.success} | prompt={action.prompt}")
     print(f"Tokens: in={action.tokens_in}, out={action.tokens_out} | delays={action.delays} | error={err}")
     return passed
 #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
@@ -172,5 +172,5 @@ async def main() -> None:
     print(f"\n--- Summary: {passed}/{len(results)} probe cases passed ---")
 #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
 #███████████████████████████████████████████████████████████████████████████████████
-#▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-if __name__ == "__main__": asyncio.run(main())
+#▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+if (__name__ == "__main__"): asyncio.run(main())

@@ -131,9 +131,14 @@ class TestInteraction(TestCase):
     #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     def test_interaction_is_abstract(self) -> None:
         with self.assertRaises(TypeError): Interaction() # type: ignore[abstract]
-        with self.assertRaises(TypeError): Action() # type: ignore[abstract]
         with self.assertRaises(TypeError): State() # type: ignore[abstract]
         with self.assertRaises(TypeError): Response() # type: ignore[abstract]
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    def test_action_prompt_formatting(self) -> None:
+        self.assertEqual(Action().prompt, "None")
+        self.assertEqual(Action(skill = DONE).prompt, "done()")
+        a = Action(skill = DONE, args = {"summary": "ok"})
+        self.assertEqual(a.prompt, "done(summary = \"ok\")")
     #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     def test_interaction_delays_mutable_dict_and_reassignment_lock(self) -> None:
         s1, s2 = ConcreteState(), ConcreteState()
@@ -293,5 +298,5 @@ class TestStep(TestCase):
             f"{TAB}2) Action: \"None\" ==> Result: \"{resp.prompt}\"")
 #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
 #███████████████████████████████████████████████████████████████████████████████████
-#▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-if __name__ == "__main__": main()
+#▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+if (__name__ == "__main__"): main()

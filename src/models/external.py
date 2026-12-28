@@ -7,7 +7,7 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import ClassVar
 
-from src.models.internal import *
+from .internal import *
 #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
 #███████████████████████████████████████████████████████████████████████████████████
 #▄▄▄▄▄▄▄▄▄▄
@@ -121,6 +121,17 @@ class BaseInterface(ABC):
     """
     id: str = field(init = True)
     workload: OrderedDict[str, Action] = field(init = False, default_factory = OrderedDict)
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    class Error(Exception):
+        """Base exception for all Interface interaction failures."""
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    class UnknownSkill(Error, KeyError):
+        """Action requested a skill that is not supported by this interface."""
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    class InvalidArguments(Error, ValueError):
+        """Action arguments are missing or invalid for the target skill."""
+#▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+#███████████████████████████████████████████████████████████████████████████████████
     #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     @abstractmethod#█▄▄▄▄▄▄▄▄▄▄▄▄▄
     async def reset(self) -> State:
@@ -153,11 +164,6 @@ class FakeScriptedBrain(BaseBrain):
     - plans: `dict[str, list[Action]]` = one action list per state prompt string.
     """
     plans: dict[str, list[Action]] = field(init = True)
-    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-    class FakeAction(Action):
-        #▄▄▄▄▄▄▄▄▄▄
-        @property#█▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-        def prompt(self) -> str: return self.model_dump_json(indent = 4)
     #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     def __init__(self, id: str, plans: dict[str, list[Action]]):
         self.id, self.skills = id, dict()
@@ -174,5 +180,5 @@ class FakeScriptedBrain(BaseBrain):
         if not history: history = list()
         plan, n_step = self.plans[state.prompt], len(history)
         if n_step < len(plan): return plan[n_step]
-        else: return FakeScriptedBrain.FakeAction(skill = DONE, success = True,
+        else: return Action(skill = DONE, success = True,
             args = {"summary": "Plan finished."}, tokens_in = 0, tokens_out = 0)

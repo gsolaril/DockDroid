@@ -9,9 +9,9 @@ from unittest.mock import AsyncMock, MagicMock
 
 from aiohttp import ClientError
 
-from src.brains.llm import AnthropicBrain, LLMAction, OpenAIBrain
+from src.brains.llm import AnthropicBrain, OpenAIBrain
+from src.models.internal import Action, DONE, RESET, State
 from src.models.external import BaseBrain
-from src.models.internal import Action, DONE, RESET, Skill, State
 #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
 #███████████████████████████████████████████████████████████████████████████████████
 #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
@@ -75,7 +75,7 @@ class TestAnthropicBrain(IsolatedAsyncioTestCase):
         brain.client.messages.create = AsyncMock(return_value = mock_resp)
 
         action = await brain.decide(state = ConcreteState(), sysprompt = "Be brief.")
-        self.assertIsInstance(action, LLMAction)
+        self.assertIsInstance(action, Action)
         self.assertTrue(action.success)
         self.assertIsNone(action.error)
         self.assertEqual(action.skill, DONE)
@@ -84,7 +84,8 @@ class TestAnthropicBrain(IsolatedAsyncioTestCase):
         self.assertEqual(action.tokens_out, 35)
         self.assertIn("prompt", action.delays)
         self.assertIn("parse", action.delays)
-        self.assertEqual(json.loads(action.prompt)["success"], True)
+        self.assertEqual(action.prompt, "done(summary = \"all good\")")
+        self.assertEqual(json.loads(action.model_dump_json())["success"], True)
     #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     async def test_decide_no_tool_use_returns_failed_action(self) -> None:
         brain = self._make_brain()
@@ -124,7 +125,7 @@ class TestAnthropicBrain(IsolatedAsyncioTestCase):
         self.assertIsInstance(action, Action)
         self.assertFalse(action.success)
         self.assertIsInstance(action.error, RuntimeError)
-        self.assertIn("API down", json.loads(action.prompt)["error"])
+        self.assertIn("API down", json.loads(action.model_dump_json())["error"])
         self.assertIsNone(action.skill)
         self.assertEqual(action.delays, {})
 #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
@@ -196,7 +197,7 @@ class TestOpenAIBrain(IsolatedAsyncioTestCase):
         brain.client = _mock_aiohttp_session(status = 404, text_data = "{\"detail\": \"Not found\"}")
 
         action = await brain.decide(state = ConcreteState())
-        self.assertIsInstance(action, LLMAction)
+        self.assertIsInstance(action, Action)
         self.assertFalse(action.success)
         self.assertIsInstance(action.error, BaseBrain.HTTPError)
         self.assertEqual(action.error.status, 404)
@@ -235,5 +236,5 @@ class TestOpenAIBrain(IsolatedAsyncioTestCase):
         self.assertEqual(action.tokens_out, 4)
 #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
 #███████████████████████████████████████████████████████████████████████████████████
-#▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-if __name__ == "__main__": main()
+#▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+if (__name__ == "__main__"): main()

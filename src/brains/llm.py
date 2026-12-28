@@ -13,16 +13,8 @@ from ..models.internal import Action, Skill, State, Step
 from ..models.external import BaseBrain
 #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
 #███████████████████████████████████████████████████████████████████████████████████
-#▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-class LLMAction(Action):
-    """Concrete Action returned by LLM-backed Brain implementations."""
-    #▄▄▄▄▄▄▄▄▄▄
-    @property#█▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-    def prompt(self) -> str: return self.model_dump_json(indent = 4)
-#▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-#███████████████████████████████████████████████████████████████████████████████████
 #▄▄▄▄▄▄▄▄▄▄▄
-@dataclass#█▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+@dataclass#█▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
 class AnthropicBrain(BaseBrain):
     """
     The same one-decision interface, answered by an Anthropic-API-compatible model.
@@ -56,7 +48,8 @@ class AnthropicBrain(BaseBrain):
     #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     async def decide(self, state: State, sysprompt: str | None = None,
              usrprompt: str | None = None, history: list[Step] | None = None) -> Action:
-        action = LLMAction()
+        
+        action = Action()
         usrprompt = self._prompt_current(state, usrprompt, history)
         message = {"role": "user", "content": usrprompt}
         req_args: dict[str, Any] = {
@@ -103,8 +96,8 @@ class AnthropicBrain(BaseBrain):
         return action
 #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
 #███████████████████████████████████████████████████████████████████████████████████
-#▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-@dataclass#█▄▄▄▄▄▄▄▄▄▄▄
+#▄▄▄▄▄▄▄▄▄▄▄
+@dataclass#█▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
 class OpenAIBrain(BaseBrain):
     """
     Brain linking to an LLM server that's compatible with OpenAI API V1. Can be
@@ -144,10 +137,11 @@ class OpenAIBrain(BaseBrain):
         self.schema = [{"type": "function", "function": {"name": name,
             "description": skill.description, "parameters": skill.schema}}
             for name, skill in skills.items()]
-    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     async def decide(self, state: State, sysprompt: str | None = None,
              usrprompt: str | None = None, history: list[Step] | None = None) -> Action:
-        action = LLMAction()
+        
+        action = Action()
         endpoint = self.ENDPOINTS["chat"]
         endpoint = f"{self.url}/{endpoint}"
         if self.client is None or self.client.closed:
