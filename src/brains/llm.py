@@ -84,20 +84,21 @@ class AnthropicBrain(BaseBrain):
                 if getattr(block, "type", None) == "tool_use":
                     tool_block = block
                     break
-            assert tool_block is not None, "No skill found in Anthropic response."
+            if tool_block is None:
+                raise self.EmptyResponse("No skill found in Anthropic response.")
 
             skill_name = tool_block.name
             if skill_name not in self.skills:
-                raise KeyError(f"Unknown skill \"{skill_name}\" returned by Anthropic.")
+                raise self.UnknownSkill(f"Unknown skill \"{skill_name}\" returned by Anthropic.")
 
             action.skill = self.skills[skill_name]
             action.args = dict(tool_block.input) if isinstance(tool_block.input, dict) else {}
             action.delays["parse"] = (time.perf_counter_ns() - start) // 1000
             action.success = True
         except Exception as exc:
-            print(f"[Anthropic:{self.id}] decide failed: {exc}")
-            if action.success is None:
-                action.success = False
+            print(f"[Anthropic:{self.id}] decide failed: {type(exc).__name__}: {exc}")
+            if action.success is None: action.success = False
+            if action.error is None: action.error = exc
 
         return action
 #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
@@ -171,7 +172,7 @@ class OpenAIBrain(BaseBrain):
             async with self.client.post(endpoint, json = payload) as response:
                 if response.status >= 400:
                     err_body = await response.text()
-                    raise RuntimeError(f"HTTP {response.status}: {err_body}")
+                    raise self.HTTPError(response.status, err_body)
                 data: dict[str, Any] = await response.json()
             action.delays["prompt"] = (time.perf_counter_ns() - start) // 1000
 
@@ -181,46 +182,61 @@ class OpenAIBrain(BaseBrain):
                 if "prompt_tokens" in usage: action.tokens_in = usage["prompt_tokens"]
                 if "completion_tokens" in usage: action.tokens_out = usage["completion_tokens"]
 
-            message: dict[str, Any] = data["choices"][0]["message"]
+            try:
+                message: dict[str, Any] = data["choices"][0]["message"]
+            except (KeyError, IndexError, TypeError) as EXC:
+                raise self.MalformedResponse(f"Missing \"choices[0].message\" in OpenAI response: {EXC}")
+
             tool_calls = message.get("tool_calls", list())
             if tool_calls:
                 fn = tool_calls[0]["function"]
                 skill_name = fn["name"]
                 raw_args = fn.get("arguments", {})
-                skill_args = json.loads(raw_args) if isinstance(raw_args, str) else raw_args
+                try:
+                    skill_args = json.loads(raw_args) if isinstance(raw_args, str) else raw_args
+                except json.JSONDecodeError as EXC:
+                    raise self.MalformedResponse(f"Invalid JSON in tool_calls arguments: {EXC}")
             else:
-                body = str.strip(message["content"])
+                body = str.strip(message.get("content") or "")
                 if "```" in body:
                     parts = body.split("```")
-                    assert len(parts) >= 2, "Malformed fenced JSON in OpenAI response."
+                    if len(parts) < 2:
+                        raise self.MalformedResponse("Malformed fenced JSON in OpenAI response.")
                     body = parts[1].removeprefix("json").strip()
 
                 j_start, j_end = body.find("{"), body.rfind("}")
-                assert (j_start != -1) and (j_start < j_end), "No JSON object found in OpenAI response."
-                parsed: dict[str, Any] = json.loads(body[j_start : j_end + 1])
-                assert isinstance(parsed, dict), "Parsed OpenAI content is not a dict."
+                if (j_start == -1) or (j_start >= j_end):
+                    raise self.EmptyResponse("No JSON object found in OpenAI response.")
+                try:
+                    parsed: dict[str, Any] = json.loads(body[j_start : j_end + 1])
+                except json.JSONDecodeError as EXC:
+                    raise self.MalformedResponse(f"Invalid JSON object in OpenAI response: {EXC}")
+                if not isinstance(parsed, dict):
+                    raise self.MalformedResponse("Parsed OpenAI content is not a dict.")
                 skill_name = parsed.get("name") or parsed.get("tool")
-                assert skill_name is not None, "No skill name found in OpenAI response."
+                if skill_name is None:
+                    raise self.EmptyResponse("No skill name found in OpenAI response.")
                 skill_args = parsed.get("arguments") or parsed.get("args") or {}
 
             if skill_name not in self.skills:
-                raise KeyError(f"Unknown skill \"{skill_name}\" returned by OpenAI.")
+                raise self.UnknownSkill(f"Unknown skill \"{skill_name}\" returned by OpenAI.")
 
             action.skill = self.skills[skill_name]
             action.args = dict(skill_args) if isinstance(skill_args, dict) else {}
             action.delays["parse"] = (time.perf_counter_ns() - start) // 1000
             action.success = True
-        
+
         except (ClientError, TimeoutError) as EXC:
-            print(f"[OpenAI:{self.id}] connection error: {EXC}")
+            wrapped = self.ConnectionError(f"{type(EXC).__name__}: {EXC}")
+            if action.error is None: action.error = wrapped
+            if action.success is None: action.success = False
+            print(f"[OpenAI:{self.id}] connection error: {wrapped}")
             if self.client is not None and not self.client.closed:
                 await self.client.close()
-            if action.success is None:
-                action.success = False
-        
+
         except Exception as EXC:
-            print(f"[OpenAI:{self.id}] decide failed: {EXC}")
-            if action.success is None:
-                action.success = False
+            if action.error is None: action.error = EXC
+            if action.success is None: action.success = False
+            print(f"[OpenAI:{self.id}] decide failed: {type(EXC).__name__}: {EXC}")
 
         return action

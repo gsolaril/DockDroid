@@ -6,7 +6,8 @@ from abc import ABC, abstractmethod
 from pandas import Timestamp
 from numpy import base_repr
 from typing import ClassVar, Any
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict
+from pydantic import Field, field_serializer
 
 TAB = " " * 4
 FROZEN = ConfigDict(arbitrary_types_allowed = True, frozen = True)
@@ -21,12 +22,19 @@ class Base(BaseModel):
     - id: `str` = Request ID. Equal to `ts` in Base36.
     - ts: `Timestamp` = Timestamp when object is opened.
     - success: `bool` = "`True`" if the interaction was successful. "`None`" if undetermined.
+    - error: `Exception | None` = Exception captured when `success` is `False`. "`None`" otherwise.
     """
     model_config = SET_ONCE
-    id: str | None = Field(default = None, repr = True)
-    ts: Timestamp | None = Field(default = None, repr = False)
-    success: bool | None = Field(default = None)
+    id: str | None = Field(init = False, default = None, repr = True)
+    ts: Timestamp | None = Field(init = False, default = None, repr = False)
+    success: bool | None = Field(init = False, default = None)
+    error: Exception | None = Field(init = False, default = None)
     ERROR_FINAL: ClassVar[str] = "\"{field}\" is already set"
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    @field_serializer("error")#█▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    def _serialize_error(self, value: Exception | None) -> str | None:
+        if value is not None: return f"[{type(value).__name__}] {value}"
+        else: return None
     #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     def model_post_init(self, __context: Any) -> None:
         if self.ts is None:

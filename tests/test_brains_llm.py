@@ -10,6 +10,7 @@ from unittest.mock import AsyncMock, MagicMock
 from aiohttp import ClientError
 
 from src.brains.llm import AnthropicBrain, LLMAction, OpenAIBrain
+from src.models.external import BaseBrain
 from src.models.internal import Action, DONE, RESET, Skill, State
 #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
 #███████████████████████████████████████████████████████████████████████████████████
@@ -76,6 +77,7 @@ class TestAnthropicBrain(IsolatedAsyncioTestCase):
         action = await brain.decide(state = ConcreteState(), sysprompt = "Be brief.")
         self.assertIsInstance(action, LLMAction)
         self.assertTrue(action.success)
+        self.assertIsNone(action.error)
         self.assertEqual(action.skill, DONE)
         self.assertEqual(action.args, {"summary": "all good"})
         self.assertEqual(action.tokens_in, 120)
@@ -95,6 +97,7 @@ class TestAnthropicBrain(IsolatedAsyncioTestCase):
         action = await brain.decide(state = ConcreteState())
         self.assertIsInstance(action, Action)
         self.assertFalse(action.success)
+        self.assertIsInstance(action.error, BaseBrain.EmptyResponse)
         self.assertIsNone(action.skill)
         self.assertEqual(action.tokens_in, 50)
         self.assertEqual(action.tokens_out, 10)
@@ -110,6 +113,7 @@ class TestAnthropicBrain(IsolatedAsyncioTestCase):
 
         action = await brain.decide(state = ConcreteState())
         self.assertFalse(action.success)
+        self.assertIsInstance(action.error, BaseBrain.UnknownSkill)
         self.assertIsNone(action.skill)
     #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     async def test_decide_api_error_returns_failed_action(self) -> None:
@@ -119,6 +123,8 @@ class TestAnthropicBrain(IsolatedAsyncioTestCase):
         action = await brain.decide(state = ConcreteState())
         self.assertIsInstance(action, Action)
         self.assertFalse(action.success)
+        self.assertIsInstance(action.error, RuntimeError)
+        self.assertIn("API down", json.loads(action.prompt)["error"])
         self.assertIsNone(action.skill)
         self.assertEqual(action.delays, {})
 #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
@@ -158,6 +164,7 @@ class TestOpenAIBrain(IsolatedAsyncioTestCase):
 
         action = await brain.decide(state = ConcreteState(), sysprompt = "System", usrprompt = "Go")
         self.assertTrue(action.success)
+        self.assertIsNone(action.error)
         self.assertEqual(action.skill, RESET)
         self.assertEqual(action.args, {"reason": "retry"})
         self.assertEqual(action.tokens_in, 80)
@@ -180,6 +187,7 @@ class TestOpenAIBrain(IsolatedAsyncioTestCase):
 
         action = await brain.decide(state = ConcreteState())
         self.assertTrue(action.success)
+        self.assertIsNone(action.error)
         self.assertEqual(action.skill, DONE)
         self.assertEqual(action.args, {"summary": "ok"})
     #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
@@ -190,6 +198,8 @@ class TestOpenAIBrain(IsolatedAsyncioTestCase):
         action = await brain.decide(state = ConcreteState())
         self.assertIsInstance(action, LLMAction)
         self.assertFalse(action.success)
+        self.assertIsInstance(action.error, BaseBrain.HTTPError)
+        self.assertEqual(action.error.status, 404)
         self.assertIsNone(action.skill)
     #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     async def test_decide_connection_error_closes_session(self) -> None:
@@ -199,6 +209,7 @@ class TestOpenAIBrain(IsolatedAsyncioTestCase):
 
         action = await brain.decide(state = ConcreteState())
         self.assertFalse(action.success)
+        self.assertIsInstance(action.error, BaseBrain.ConnectionError)
         self.assertIsNone(action.skill)
         session.close.assert_awaited_once()
     #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
@@ -218,6 +229,7 @@ class TestOpenAIBrain(IsolatedAsyncioTestCase):
 
         action = await brain.decide(state = ConcreteState())
         self.assertFalse(action.success)
+        self.assertIsInstance(action.error, BaseBrain.UnknownSkill)
         self.assertIsNone(action.skill)
         self.assertEqual(action.tokens_in, 12)
         self.assertEqual(action.tokens_out, 4)

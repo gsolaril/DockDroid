@@ -87,6 +87,15 @@ class TestBase(TestCase):
 
         b.success = True
         self.assertTrue(b.success)
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    def test_base_error_set_once_and_default(self) -> None:
+        b = Base()
+        self.assertIsNone(b.error)
+        err = RuntimeError("boom")
+        b.error = err
+        self.assertIs(b.error, err)
+        with self.assertRaises(ValueError):
+            b.error = ValueError("other")
 #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
 #███████████████████████████████████████████████████████████████████████████████████
 #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄

@@ -43,6 +43,35 @@ class BaseBrain(ABC):
     skills: dict[str, Skill] = field(init = True)
     workload: OrderedDict[str, str] = field(init = False, default_factory = OrderedDict)
     PROMPT: ClassVar[str] = BASE_PROMPT
+#▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+#███████████████████████████████████████████████████████████████████████████████████
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    class Error(Exception):
+        """Base exception for all Brain decision failures."""
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    class HTTPError(Error, RuntimeError):
+        """Provider returned an HTTP error status (>= 400)."""
+        #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+        def __init__(self, status: int, body: str = "") -> None:
+            self.status, self.body = status, body
+            super().__init__(f"HTTP {status}: {body}")
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    class ConnectionError(Error, RuntimeError):
+        """Network failure or request timeout while contacting the provider."""
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    class EmptyResponse(Error, ValueError):
+        """Model response contained no tool call or JSON action."""
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    class MalformedResponse(Error, ValueError):
+        """Model response or fenced JSON could not be parsed into an action."""
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    class UnknownSkill(Error, KeyError):
+        """Model requested a skill that is not registered in `brain.skills`."""
+    #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    class InvalidArguments(Error, ValueError):
+        """Skill arguments returned by the model are missing or malformed."""
+#▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+#███████████████████████████████████████████████████████████████████████████████████
     #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     @abstractmethod#█▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     async def decide(self, state: State, sysprompt: str | None = None,
