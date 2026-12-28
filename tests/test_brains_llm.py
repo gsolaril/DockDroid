@@ -8,6 +8,7 @@ from unittest import IsolatedAsyncioTestCase, main
 from unittest.mock import AsyncMock, MagicMock
 
 from aiohttp import ClientError
+from aiohttp.web_exceptions import HTTPError
 
 from src.brains.llm import AnthropicBrain, OpenAIBrain
 from src.models.internal import Action, DONE, RESET, State
@@ -199,8 +200,7 @@ class TestOpenAIBrain(IsolatedAsyncioTestCase):
         action = await brain.decide(state = ConcreteState())
         self.assertIsInstance(action, Action)
         self.assertFalse(action.success)
-        self.assertIsInstance(action.error, BaseBrain.HTTPError)
-        self.assertEqual(action.error.status, 404)
+        self.assertIsInstance(action.error, BaseBrain.ConnectionError)
         self.assertIsNone(action.skill)
     #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     async def test_decide_connection_error_closes_session(self) -> None:

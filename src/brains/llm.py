@@ -5,7 +5,8 @@ from __future__ import annotations
 import json, time
 from typing import Any, ClassVar
 from dataclasses import dataclass, field
-from aiohttp import ClientError, ClientResponse, ClientSession, ClientTimeout
+from aiohttp import ClientError, ClientSession, ClientTimeout
+from aiohttp.web_exceptions import HTTPError
 from anthropic import AsyncAnthropic as Client
 from anthropic.types import Message
 
@@ -49,7 +50,7 @@ class AnthropicBrain(BaseBrain):
     async def decide(self, state: State, sysprompt: str | None = None,
              usrprompt: str | None = None, history: list[Step] | None = None) -> Action:
         
-        action = Action()
+        action = Action(bid = self.id)
         usrprompt = self._prompt_current(state, usrprompt, history)
         message = {"role": "user", "content": usrprompt}
         req_args: dict[str, Any] = {
@@ -78,18 +79,19 @@ class AnthropicBrain(BaseBrain):
                     tool_block = block
                     break
             if tool_block is None:
-                raise self.EmptyResponse("No skill found in Anthropic response.")
+                error = "No skill found in Anthropic response."
+                raise self.EmptyResponse(self.id, error)
 
             skill_name = tool_block.name
             if skill_name not in self.skills:
-                raise self.UnknownSkill(f"Unknown skill \"{skill_name}\" returned by Anthropic.")
+                error = f"Unknown skill \"{skill_name}\" returned by Anthropic."
+                raise self.UnknownSkill(self.id, error)
 
             action.skill = self.skills[skill_name]
             action.args = dict(tool_block.input) if isinstance(tool_block.input, dict) else {}
             action.delays["parse"] = (time.perf_counter_ns() - start) // 1000
             action.success = True
         except Exception as exc:
-            print(f"[Anthropic:{self.id}] decide failed: {type(exc).__name__}: {exc}")
             if action.success is None: action.success = False
             if action.error is None: action.error = exc
 
@@ -141,7 +143,7 @@ class OpenAIBrain(BaseBrain):
     async def decide(self, state: State, sysprompt: str | None = None,
              usrprompt: str | None = None, history: list[Step] | None = None) -> Action:
         
-        action = Action()
+        action = Action(bid = self.id)
         endpoint = self.ENDPOINTS["chat"]
         endpoint = f"{self.url}/{endpoint}"
         if self.client is None or self.client.closed:
@@ -164,9 +166,9 @@ class OpenAIBrain(BaseBrain):
         try:
             start = time.perf_counter_ns()
             async with self.client.post(endpoint, json = payload) as response:
-                if response.status >= 400:
+                if (response.status >= 400):
                     err_body = await response.text()
-                    raise self.HTTPError(response.status, err_body)
+                    raise HTTPError(text = f"[{response.status}] :: " + err_body)
                 data: dict[str, Any] = await response.json()
             action.delays["prompt"] = (time.perf_counter_ns() - start) // 1000
 
@@ -179,13 +181,14 @@ class OpenAIBrain(BaseBrain):
             try:
                 message: dict[str, Any] = data["choices"][0]["message"]
             except (KeyError, IndexError, TypeError) as EXC:
-                raise self.MalformedResponse(f"Missing \"choices[0].message\" in OpenAI response: {EXC}")
+                error = f"Missing \"choices[0].message\" in OpenAI response: {EXC}"
+                raise self.MalformedResponse(self.id, error)
 
             tool_calls = message.get("tool_calls", list())
             if tool_calls:
-                fn = tool_calls[0]["function"]
-                skill_name = fn["name"]
-                raw_args = fn.get("arguments", {})
+                fn: dict = tool_calls[0]["function"]
+                raw_args = fn.get("arguments", dict())
+                skill_name: str = fn["name"]
                 try:
                     skill_args = json.loads(raw_args) if isinstance(raw_args, str) else raw_args
                 except json.JSONDecodeError as EXC:
@@ -220,17 +223,18 @@ class OpenAIBrain(BaseBrain):
             action.delays["parse"] = (time.perf_counter_ns() - start) // 1000
             action.success = True
 
-        except (ClientError, TimeoutError) as EXC:
+        except (ClientError, TimeoutError, HTTPError) as EXC:
             wrapped = self.ConnectionError(f"{type(EXC).__name__}: {EXC}")
             if action.error is None: action.error = wrapped
             if action.success is None: action.success = False
-            print(f"[OpenAI:{self.id}] connection error: {wrapped}")
             if self.client is not None and not self.client.closed:
                 await self.client.close()
 
         except Exception as EXC:
-            if action.error is None: action.error = EXC
+            wrapped: Exception = EXC
+            if not isinstance(EXC, BaseBrain.Error):
+                wrapped = self.Error(f"{type(EXC).__name__}: {EXC}")
+            if action.error is None: action.error = wrapped
             if action.success is None: action.success = False
-            print(f"[OpenAI:{self.id}] decide failed: {type(EXC).__name__}: {EXC}")
 
         return action
