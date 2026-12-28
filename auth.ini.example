@@ -1,0 +1,24 @@
+[VAULT]
+USERNAME = 
+PASSWORD = 
+
+[MONGO]
+TYPE = mongo
+IP = 
+USERNAME = 
+PASSWORD =
+DATABASE = 
+
+[REDIS]
+TYPE = redis
+IP = 
+USERNAME = 
+PASSWORD = 
+DATABASE = 
+
+[LOG]
+TYPE = loki
+IP =
+USERNAME = 
+PASSWORD = 
+DATABASE =
