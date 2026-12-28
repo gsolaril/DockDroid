@@ -16,17 +16,17 @@ class ConcreteState(State):
     """Concrete State for Task tests."""
     view: str = "home"
     #▄▄▄▄▄▄▄▄▄▄
-    @property#█▄▄▄▄▄▄▄▄▄▄▄▄
-    def prompt(self) -> str:
-        return f"State({self.view})"
+    @property#█▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    def prompt(self) -> str: return f"State({self.view})"
+    def __repr__(self) -> str: return self.prompt
 #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
 class ConcreteResponse(Response):
     """Concrete Response for Task tests."""
     status: str = "ok"
     #▄▄▄▄▄▄▄▄▄▄
-    @property#█▄▄▄▄▄▄▄▄▄▄▄▄
-    def prompt(self) -> str:
-        return f"Response({self.status})"
+    @property#█▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+    def prompt(self) -> str: return f"Response({self.status})"
+    def __repr__(self) -> str: return self.prompt
 #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
 class QueueBrain(BaseBrain):
     """Brain that pops scripted Actions (or raises exceptions) in sequence."""

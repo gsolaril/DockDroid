@@ -77,6 +77,9 @@ class FakeUI(BaseUI):
         target: FakeUI.View | str
         element_id: str
         desc: str | None = None
+        #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+        def __repr__(self) -> str:
+            return self.desc or self.prompt
         #▄▄▄▄▄▄▄▄▄▄
         @property#█▄▄▄▄▄▄▄▄▄▄▄▄
         def prompt(self) -> str:
@@ -88,6 +91,11 @@ class FakeUI(BaseUI):
         view: FakeUI.View
         toast: str
         elements: list[BaseUI.Element]
+        #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+        def __repr__(self) -> str:
+            elements = [f"{element.id}: {element.role}" for element in self.elements]
+            elements_str = str.join(", ", elements)
+            return f"{self.view.name.lower()}({elements_str})"
         #▄▄▄▄▄▄▄▄▄▄
         @property#█▄▄▄▄▄▄▄▄▄▄▄▄
         def prompt(self) -> str:
@@ -292,7 +300,7 @@ class FakeUI(BaseUI):
             if view is not None: self.stack.append(self.view)
 
         if view is not None:
-            transition = f"{self.view.name.lower()} ({element.id}) => {view.name.lower()}"
+            transition = f"{self.view.name.lower()}({element.id}) => {view.name.lower()}"
             response = FakeUI.Response(iid = self.id, source = self.view,
                 target = view, element_id = element.id, desc = transition)
             response.success = True
