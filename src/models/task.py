@@ -81,27 +81,29 @@ class Task(Base):
         """ Log the current state of the step or task, depending on the stage."""
         if step is not None:
             if step.success:
-                Log.info(step.as_table)
-            else: Log.warning(step.as_table)
+                Log.info("Success; " + step.as_table)
+            else: Log.warning("Failure; " + step.as_table)
         else:
             if self.success:
-                Log.success(self.as_table)
-            else: Log.error(self.as_table)
+                Log.success("Task successful...\n" + self.as_table)
+            else: Log.error("Task failed..." + self.as_table)
     #▄▄▄▄▄▄▄▄▄▄
     @property#█▄▄▄▄▄▄▄▄▄▄▄▄▄▄
     def as_table(self) -> str:
         rows = dict[str, Any]()
-        for step in self.history: rows[step.id] = {"ts": step.ts,
+        for step in self.history: rows[step.id] = {
+            "ts": step.ts.isoformat(" ")[10 : 19],
             "action": step.action.prompt if step.action else None,
             "source": repr(step.source), "result": repr(step.result),
             "response": repr(step.response),
-            "tokens_in": step.action.tokens_in if step.action else None,
-            "tokens_out": step.action.tokens_out if step.action else None,
+            "tokens_in": step.action.tokens_in if step.action else 0,
+            "tokens_out": step.action.tokens_out if step.action else 0,
         }
         tt = self.tt.isoformat(" ")[10 : 19] if self.tt else None
         tf = self.tf.isoformat(" ")[10 : 19] if self.tf else None
-        df = DataFrame.from_dict(rows, orient = "index")
-        history_str = df.to_string() if not df.empty else "(empty)"
+        df = DataFrame.from_dict(rows, orient = "index").fillna(0)
+        df[["tokens_in", "tokens_out"]] = df[["tokens_in", "tokens_out"]].astype(int)
+        history_str = df.to_string(max_colwidth = 32) if not df.empty else "(empty)"
         tokens_total = self.tokens_in + self.tokens_out
         verb = "finished" if self.success else "failed"
         title = f"Task #{self.id} {verb}:"
@@ -111,7 +113,7 @@ class Task(Base):
 - Timeline: {self.ts.isoformat(" ")[: 19]} -> {tt} -> {tf}
 - Steps: {len(self.history)}, Calls: {self.calls}, Errors: {self.errors}
 - Tokens: {self.tokens_in} (in) + {self.tokens_out} (out) = {tokens_total}
-- History:\n{history_str}\n{underline}\n""".strip()
+- History:\n{history_str}\n{underline}""".strip()
 #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
 #███████████████████████████████████████████████████████████████████████████████████
     #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄

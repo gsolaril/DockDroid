@@ -126,7 +126,7 @@ class Action(Interaction):
         if self.skill is None: return "None"
         args = self.args or {}
         formatted = ", ".join(f"{k} = \"{v}\"" for k, v in args.items())
-        return f"{self.skill.name}({formatted})"
+        return f"{self.skill.name}(@{self.bid}; {formatted})"
 #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
 class State(Interaction):
     """
@@ -179,12 +179,11 @@ class Step(Base):
         return sum(self.delays.values())
     #▄▄▄▄▄▄▄▄▄▄
     @property#█▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-    def as_table(self) -> str:
-        action = self.action.prompt if self.action else None
-        return f"""
-    * Step #{self.n}: \"{self.source!r} => {self.result!r}\"
-      Action: \"{action}\"
-      Response: \"{self.response!r}\"
+    def as_table(self) -> str: return f"""Step #{self.n}:
+  - Source: \"{self.source!r}\"
+  - Target: \"{self.result!r}\"
+  - Action: \"{self.action.prompt if self.action else None}\"
+  - Response: \"{self.response!r}\"
     """
     #▄▄▄▄▄▄▄▄▄▄
     @property#█▄▄▄▄▄▄▄▄▄▄▄▄

@@ -77,9 +77,8 @@ class FakeUI(BaseUI):
         target: FakeUI.View | str
         element_id: str
         desc: str | None = None
-        #▄▄▄▄▄▄▄▄▄▄
-        @property#█▄▄▄▄▄▄▄
-        def __repr__(self):
+        #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+        def __repr__(self) -> str:
             return self.desc or self.prompt
         #▄▄▄▄▄▄▄▄▄▄
         @property#█▄▄▄▄▄▄▄▄▄▄▄▄
@@ -93,10 +92,10 @@ class FakeUI(BaseUI):
         toast: str
         elements: list[BaseUI.Element]
         #▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-        def __repr__(self):
-            elements = [f"{element.id}/{element.role}" for element in self.elements]
+        def __repr__(self) -> str:
+            elements = [f"{element.id}: {element.role}" for element in self.elements]
             elements_str = str.join(", ", elements)
-            return f"{self.view}({elements_str})"
+            return f"{self.view.name.lower()}({elements_str})"
         #▄▄▄▄▄▄▄▄▄▄
         @property#█▄▄▄▄▄▄▄▄▄▄▄▄
         def prompt(self) -> str:
